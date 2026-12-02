@@ -1,4 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+<!-- END:nextjs-agent-rules -->
+
 # ATURAN REPO NGE-SPORT
 
 - Acuan produk: proposal PKM-K terbaru (Mesin Klasemen + alur multi-tahap). SPEC lama usang.
@@ -10,5 +17,3 @@
 - Secret hanya lewat environment variable, jangan di-commit (.env.local masuk .gitignore).
 - Kerjakan satu langkah per sesi. Berhenti dan laporkan: file yang berubah, output tes, cara uji manual.
 - Dilarang menyatakan "selesai" tanpa menampilkan output tes/lint/build yang benar-benar dijalankan.
-
-<!-- END:nextjs-agent-rules -->
