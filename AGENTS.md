@@ -17,3 +17,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - Secret hanya lewat environment variable, jangan di-commit (.env.local masuk .gitignore).
 - Kerjakan satu langkah per sesi. Berhenti dan laporkan: file yang berubah, output tes, cara uji manual.
 - Dilarang menyatakan "selesai" tanpa menampilkan output tes/lint/build yang benar-benar dijalankan.
+Hemat konteks: jangan audit ulang repo; hanya sentuh src/lib/standings.ts, tests/standings.test.ts,
+tests/benchmark.test.ts. Jalankan hanya npm test (lint dan build nanti). Laporan maksimal 15 baris.
