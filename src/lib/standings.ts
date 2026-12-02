@@ -101,6 +101,7 @@ export interface StandingsResult {
   countedMatchCount: number;
   ignoredMatchCount: number;
   appliedLotId?: string;
+  needsLot: boolean;
   explanations: RankingExplanation[];
 }
 
@@ -196,7 +197,20 @@ function normalizeMatches(input: StandingInput, eligible: Set<string>, config: S
       continue;
     }
     if (outcome === "DRAW") {
-      matches.push({ id: source.id, teamAId: source.teamAId, teamBId: source.teamBId, scoreA: 0, scoreB: 0 });
+      const hasValidScores =
+        source.outcome === "DRAW" &&
+        Number.isFinite(source.scoreA) &&
+        Number.isFinite(source.scoreB) &&
+        (source.scoreA as number) >= 0 &&
+        (source.scoreB as number) >= 0 &&
+        source.scoreA === source.scoreB;
+      matches.push({
+        id: source.id,
+        teamAId: source.teamAId,
+        teamBId: source.teamBId,
+        scoreA: hasValidScores ? (source.scoreA as number) : 0,
+        scoreB: hasValidScores ? (source.scoreB as number) : 0,
+      });
       continue;
     }
     const winnerIsA = outcome === "WALKOVER_A" || outcome === "DISQUALIFIED_B";
@@ -313,14 +327,18 @@ function rankTeamIds(
   buchholz: Map<string, number>,
   sonnebornBerger: Map<string, number>,
   lotPosition: Map<string, number>,
-): { ids: string[]; separations: Map<string, Separation> } {
+): { ids: string[]; separations: Map<string, Separation>; needsLot: boolean } {
   const separations = new Map<string, Separation>();
   const h2hStart = config.tieBreakOrder.findIndex(isHeadToHead);
   const stablePosition = new Map(teamIds.map((id, index) => [id, index]));
+  let needsLot = false;
 
   const resolve = (group: string[], criterionIndex: number): string[] => {
     if (group.length < 2) return group;
-    if (criterionIndex >= config.tieBreakOrder.length) return [...group].sort((a, b) => (stablePosition.get(a)! - stablePosition.get(b)!));
+    if (criterionIndex >= config.tieBreakOrder.length) {
+      needsLot = true;
+      return [...group].sort((a, b) => (stablePosition.get(a)! - stablePosition.get(b)!));
+    }
     const criterion = config.tieBreakOrder[criterionIndex]!;
     const values = new Map(group.map((id) => [id, scoreForCriterion(criterion, id, group, stats, matches, config.pointSystem, buchholz, sonnebornBerger, lotPosition)]));
     const buckets = new Map<number, string[]>();
@@ -349,7 +367,25 @@ function rankTeamIds(
     return rankedBuckets.flatMap((bucket) => bucket.ids);
   };
 
-  return { ids: resolve(teamIds, 0), separations };
+  return { ids: resolve(teamIds, 0), separations, needsLot };
+}
+
+export function applyDisqualification(teamId: string, matches: StandingMatch[]): StandingMatch[] {
+  return matches.map((match) => {
+    if (match.teamAId === teamId && match.teamBId !== teamId) {
+      const updated: StandingMatch = { ...match, outcome: "DISQUALIFIED_A" };
+      delete updated.scoreA;
+      delete updated.scoreB;
+      return updated;
+    }
+    if (match.teamBId === teamId && match.teamAId !== teamId) {
+      const updated: StandingMatch = { ...match, outcome: "DISQUALIFIED_B" };
+      delete updated.scoreA;
+      delete updated.scoreB;
+      return updated;
+    }
+    return { ...match };
+  });
 }
 
 export function calculateStandings(input: StandingInput): StandingsResult {
@@ -382,7 +418,14 @@ export function calculateStandings(input: StandingInput): StandingsResult {
       : `Urutan stabil pendaftaran: semua kriteria dan undian tercatat bernilai sama.`;
     explanations.push({ aboveTeamId, belowTeamId, reason });
   }
-  return { standings, countedMatchCount: matches.length, ignoredMatchCount: ignored, ...(latestLot ? { appliedLotId: latestLot.id } : {}), explanations };
+  return {
+    standings,
+    countedMatchCount: matches.length,
+    ignoredMatchCount: ignored,
+    ...(latestLot ? { appliedLotId: latestLot.id } : {}),
+    needsLot: ranked.needsLot,
+    explanations,
+  };
 }
 
 export function explainRanking(result: StandingsResult): RankingExplanation[] {
