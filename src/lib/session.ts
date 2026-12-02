@@ -217,3 +217,28 @@ export async function requireRole(role: Role, nextPath?: string): Promise<Sessio
   }
   return session;
 }
+
+export async function resolveActiveUserId(session: Session): Promise<string> {
+  const existing = await db.user.findUnique({
+    where: { id: session.userId },
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+
+  const demo = DEMO_ACCOUNTS.find((a) => a.role === session.role);
+  if (demo) {
+    const byEmail = await db.user.findUnique({
+      where: { email: demo.email },
+      select: { id: true },
+    });
+    if (byEmail) return byEmail.id;
+  }
+
+  const byRole = await db.user.findFirst({
+    where: { role: session.role },
+    select: { id: true },
+  });
+  if (byRole) return byRole.id;
+
+  throw new Error("Akun pengguna tidak ditemukan di database — coba Keluar lalu Masuk ulang.");
+}

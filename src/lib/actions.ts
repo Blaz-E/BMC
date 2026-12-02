@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { calcSponsorDeal, calcTicket, mockPay } from "@/lib/fees";
 import { buildProposal } from "@/lib/proposal";
-import { requireRole, requireSession } from "@/lib/session";
+import { requireRole, requireSession, resolveActiveUserId } from "@/lib/session";
 
 const newTournamentSchema = z.object({
   title: z.string().min(4).max(80),
@@ -34,7 +34,7 @@ export async function createTournamentAction(formData: FormData) {
   if (!parsed.success) throw new Error("Form belum valid — cek lagi isian.");
   const d = parsed.data;
 
-  const org = { id: session.userId };
+  const org = { id: await resolveActiveUserId(session) };
 
   const t = await db.tournament.create({
     data: {
@@ -133,7 +133,7 @@ export async function fundProposalAction(formData: FormData) {
   if (!parsed.success) throw new Error("Nominal minimal Rp 50.000.");
   const { proposalId, amount } = parsed.data;
 
-  const sponsor = { id: session.userId };
+  const sponsor = { id: await resolveActiveUserId(session) };
   const { platformFee, netToOrganizer } = calcSponsorDeal(amount);
   const pay = await mockPay(amount);
 
@@ -175,7 +175,7 @@ export async function registerAction(formData: FormData) {
   });
   if (!t) throw new Error("Turnamen tidak ditemukan.");
   if (t._count.registrations >= t.maxTeams) throw new Error("Slot penuh.");
-  const player = { id: session.userId, name: session.name };
+  const player = { id: await resolveActiveUserId(session), name: session.name };
 
   const isSolo = mode === "solo";
   const ticket = calcTicket(t.entryFee, isSolo);
@@ -213,7 +213,7 @@ export async function lfgInviteAction(formData: FormData) {
     message: formData.get("message"),
   });
   if (!parsed.success) throw new Error("Pesan minimal 4 huruf.");
-  const player = { id: session.userId };
+  const player = { id: await resolveActiveUserId(session) };
 
   await db.lfgInvite.create({
     data: { postId: parsed.data.postId, fromUserId: player.id, message: parsed.data.message, accepted: true },
@@ -240,7 +240,7 @@ export async function bookAdAction(formData: FormData) {
     bannerText: formData.get("bannerText"),
   });
   if (!parsed.success) throw new Error("Brand + teks banner wajib diisi.");
-  const sponsor = { id: session.userId };
+  const sponsor = { id: await resolveActiveUserId(session) };
 
   await db.adBooking.create({
     data: {
@@ -268,7 +268,7 @@ export async function helpTicketAction(formData: FormData) {
     message: formData.get("message"),
   });
   if (!parsed.success) throw new Error("Subjek + pesan belum lengkap.");
-  const user = { id: session.userId };
+  const user = { id: await resolveActiveUserId(session) };
 
   await db.helpTicket.create({
     data: { userId: user.id, subject: parsed.data.subject, message: parsed.data.message, status: "OPEN" },
