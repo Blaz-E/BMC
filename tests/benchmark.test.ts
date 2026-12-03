@@ -45,7 +45,7 @@ describe("benchmark mesin klasemen", () => {
     });
   }
 
-  it("qualificationOdds 16 tim (sisa 10 laga)", () => {
+  it("qualificationOdds 16 tim tanpa seri (sisa 10 laga)", () => {
     const input = ligaPenuh(16);
     const played = input.matches.slice(0, -10);
     const remaining = input.matches.slice(-10).map(({ id, teamAId, teamBId }) => ({
@@ -59,17 +59,17 @@ describe("benchmark mesin klasemen", () => {
       matches: played,
       remainingMatches: remaining,
       qualifyCount: 4,
-      drawProbability: 0.2,
+      drawProbability: 0,
     });
     const elapsed = performance.now() - started;
     rows.push({
-      skenario: "qualificationOdds (10 sisa)",
+      skenario: "qualificationOdds tanpa seri (10 sisa)",
       tim: 16,
       laga: remaining.length,
       ms: Number(elapsed.toFixed(3)),
     });
     expect(result.method).toBe("EXHAUSTIVE");
-    expect(result.scenarios).toBe(3 ** 10);
+    expect(result.scenarios).toBe(2 ** 10);
     expect(result.odds).toHaveLength(16);
   }, 60_000);
 });

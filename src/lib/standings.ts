@@ -180,10 +180,7 @@ function normalizeMatches(input: StandingInput, eligible: Set<string>, config: S
       }
       outcome = config.rules.incomplete;
     }
-    if (outcome === "PENDING") {
-      ignored += 1;
-      continue;
-    }
+    
     if ((outcome === "DISQUALIFIED_A" || outcome === "DISQUALIFIED_B") && config.rules.disqualification === "IGNORE") {
       ignored += 1;
       continue;
@@ -402,7 +399,6 @@ export function calculateStandings(input: StandingInput): StandingsResult {
   const names = new Map(eligibleTeams.map((team) => [team.id, team.name ?? team.id]));
   const standings = ranked.ids.map((teamId, index) => ({
     rank: index + 1,
-    teamId,
     teamName: names.get(teamId) ?? teamId,
     ...stats.get(teamId)!,
     buchholz: buchholz.get(teamId) ?? 0,
@@ -448,6 +444,8 @@ function qualificationFromMatches(input: QualificationOddsInput, matches: Standi
   for (const row of ranking.standings.slice(0, count)) wins.set(row.teamId, (wins.get(row.teamId) ?? 0) + weight);
 }
 
+const MAX_EXHAUSTIVE_SCENARIOS = 6561;
+
 export function qualificationOdds(input: QualificationOddsInput): QualificationOddsResult {
   const eligibleTeams = input.teams.filter((team) => team.paid !== false);
   const eligible = new Set(eligibleTeams.map((team) => team.id));
@@ -456,23 +454,38 @@ export function qualificationOdds(input: QualificationOddsInput): QualificationO
   const rating = new Map(eligibleTeams.map((team) => [team.id, team.rating ?? 1500]));
   const wins = new Map(eligibleTeams.map((team) => [team.id, 0]));
   const baseMatches = input.matches.map((match) => ({ ...match }));
-  if (remaining.length <= 10) {
-    const walk = (index: number, produced: StandingMatch[], probability: number): void => {
+  const outcomesPerMatch = drawProbability > 0 ? 3 : 2;
+
+  if (outcomesPerMatch ** remaining.length <= MAX_EXHAUSTIVE_SCENARIOS) {
+    const produced: StandingMatch[] = [];
+    const walk = (index: number, probability: number): void => {
+      if (probability === 0) return;
       if (index === remaining.length) {
         qualificationFromMatches(input, [...baseMatches, ...produced], wins, probability);
         return;
       }
       const match = remaining[index]!;
       const winA = eloWinProbability(rating.get(match.teamAId) ?? 1500, rating.get(match.teamBId) ?? 1500);
-      const weightedWinA = (1 - drawProbability) * winA;
-      const weightedWinB = (1 - drawProbability) * (1 - winA);
-      walk(index + 1, [...produced, completedSimulationMatch(match, "A")], probability * weightedWinA);
-      walk(index + 1, [...produced, completedSimulationMatch(match, "DRAW")], probability * drawProbability);
-      walk(index + 1, [...produced, completedSimulationMatch(match, "B")], probability * weightedWinB);
+      const branches: Array<["A" | "DRAW" | "B", number]> = [
+        ["A", (1 - drawProbability) * winA],
+        ["DRAW", drawProbability],
+        ["B", (1 - drawProbability) * (1 - winA)],
+      ];
+      for (const [outcome, weight] of branches) {
+        if (weight === 0) continue;
+        produced.push(completedSimulationMatch(match, outcome));
+        walk(index + 1, probability * weight);
+        produced.pop();
+      }
     };
-    walk(0, [], 1);
-    return { method: "EXHAUSTIVE", scenarios: 3 ** remaining.length, odds: eligibleTeams.map((team) => ({ teamId: team.id, probability: wins.get(team.id) ?? 0 })) };
+    walk(0, 1);
+    return {
+      method: "EXHAUSTIVE",
+      scenarios: outcomesPerMatch ** remaining.length,
+      odds: eligibleTeams.map((team) => ({ teamId: team.id, probability: wins.get(team.id) ?? 0 })),
+    };
   }
+
   const rng = input.rng ?? Math.random;
   const simulations = 10_000;
   for (let simulation = 0; simulation < simulations; simulation += 1) {
@@ -485,5 +498,58 @@ export function qualificationOdds(input: QualificationOddsInput): QualificationO
     });
     qualificationFromMatches(input, [...baseMatches, ...produced], wins, 1 / simulations);
   }
-  return { method: "MONTE_CARLO", scenarios: simulations, odds: eligibleTeams.map((team) => ({ teamId: team.id, probability: wins.get(team.id) ?? 0 })) };
+  return {
+    method: "MONTE_CARLO",
+    scenarios: simulations,
+    odds: eligibleTeams.map((team) => ({ teamId: team.id, probability: wins.get(team.id) ?? 0 })),
+  };
 }
+
+// export function qualificationOdds(input: QualificationOddsInput): QualificationOddsResult {
+//   const eligibleTeams = input.teams.filter((team) => team.paid !== false);
+//   const eligible = new Set(eligibleTeams.map((team) => team.id));
+//   const remaining = input.remainingMatches.filter((match) => eligible.has(match.teamAId) && eligible.has(match.teamBId));
+//   const drawProbability = Math.min(1, Math.max(0, input.drawProbability ?? 0));
+//   const rating = new Map(eligibleTeams.map((team) => [team.id, team.rating ?? 1500]));
+//   const wins = new Map(eligibleTeams.map((team) => [team.id, 0]));
+//   const baseMatches = input.matches.map((match) => ({ ...match }));
+//   const outcomesPerMatch = drawProbability > 0 ? 3 : 2;
+//   if (remaining.length <= 6561) {
+//     const produced: StandingMatch[] = [];
+//     const walk = (index: number, probability: number): void => {
+//       if (probability === 0) return;
+//       if (index === remaining.length) {
+//         qualificationFromMatches(input, [...baseMatches, ...produced], wins, probability);
+//         return;
+//       }
+//       const match = remaining[index]!;
+//       const winA = eloWinProbability(rating.get(match.teamAId) ?? 1500, rating.get(match.teamBId) ?? 1500);
+//       const branches: Array<["A" | "DRAW" | "B", number]> = [
+//         ["A", (1 - drawProbability) * winA],
+//         ["DRAW", drawProbability],
+//         ["B", (1 - drawProbability) * (1 - winA)],
+//       ];
+//       for (const [outcome, weight] of branches) {
+//         if (weight === 0) continue;
+//         produced.push(completedSimulationMatch(match, outcome));
+//         walk(index + 1, probability * weight);
+//         produced.pop();
+//       }
+//     };
+//     walk(0, 1);
+//     return { method: "EXHAUSTIVE", scenarios: outcomesPerMatch ** remaining.length, odds: eligibleTeams.map((team) => ({ teamId: team.id, probability: wins.get(team.id) ?? 0 })) };
+//   }
+//   const rng = input.rng ?? Math.random;
+//   const simulations = 10_000;
+//   for (let simulation = 0; simulation < simulations; simulation += 1) {
+//     const produced = remaining.map((match) => {
+//       const winA = eloWinProbability(rating.get(match.teamAId) ?? 1500, rating.get(match.teamBId) ?? 1500);
+//       const value = rng();
+//       if (value < (1 - drawProbability) * winA) return completedSimulationMatch(match, "A");
+//       if (value < (1 - drawProbability) * winA + drawProbability) return completedSimulationMatch(match, "DRAW");
+//       return completedSimulationMatch(match, "B");
+//     });
+//     qualificationFromMatches(input, [...baseMatches, ...produced], wins, 1 / simulations);
+//   }
+//   return { method: "MONTE_CARLO", scenarios: simulations, odds: eligibleTeams.map((team) => ({ teamId: team.id, probability: wins.get(team.id) ?? 0 })) };
+// }

@@ -789,7 +789,7 @@ describe("Mesin Klasemen NGE-SPORT", () => {
       qualifyCount: 1,
       drawProbability: 0,
     });
-    expect(equal).toMatchObject({ method: "EXHAUSTIVE", scenarios: 3 });
+    expect(equal).toMatchObject({ method: "EXHAUSTIVE", scenarios: 2 });
     expect(equal.odds.find((r) => r.teamId === "A")?.probability).toBeCloseTo(0.5);
     expect(equal.odds.find((r) => r.teamId === "B")?.probability).toBeCloseTo(0.5);
 
@@ -830,6 +830,7 @@ describe("Mesin Klasemen NGE-SPORT", () => {
       ),
       qualifyCount: 1,
       rng: () => 0.42,
+      drawProbability: 0.1
     };
     const first = qualificationOdds(input);
     const second = qualificationOdds(input);
