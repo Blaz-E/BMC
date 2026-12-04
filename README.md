@@ -1,56 +1,70 @@
-# Nge-Sport — Platform Turnamen E-Sports + Sponsor Matchmaking
+# NGE-SPORT — Platform Turnamen E-Sports + Kemitraan Sponsor UMKM
 
-Mock-up fungsional BMC Kelompok 14 (Ide 2). Style Neobrutalism gelap + Retro Pop, font Lexend Mega.
+Platform SaaS untuk panitia turnamen e-sports kampus/komunitas: mesin klasemen multi-tahap,
+bagan gugur otomatis, pendaftaran berbayar, kemitraan sponsor UMKM, LFG, dan live stream dalam
+satu tempat. Neobrutalism gelap + Retro Pop, tipografi Lexend Mega.
 
-## Cara jalanin
+## Menjalankan
 
 ```bash
 npm install
-npm run db:reset   # isi seed: 3 organizer, 5 sponsor, 12 player, 4 turnamen, 6 proposal, 10 LFG
-npm run dev        # buka http://localhost:3000
+npm run db:reset   # seed: 3 panitia, 5 sponsor, 12 player, 1 admin, 4 turnamen, 2 tahap
+npm run dev        # http://localhost:3000
+npm test           # 57 tes (mesin klasemen, tarif, jadwal, transisi tahap)
+npm run build      # production build
 ```
 
-## Login & akses
+## Akun demo
 
-Tanpa login kamu cuma bisa lihat halaman publik: **Beranda**, **Daftar Turnamen**, dan **Detail Turnamen**.
-
-Untuk memakai fitur, masuk lewat `/login`. Ada tiga akun contoh (klik "PILIH AKUN"):
-
-| Role | Email | Password |
+| Role | Email | Akses |
 |---|---|---|
-| Panitia (ORGANIZER) | `bem@undip.ac.id` | apa saja (mock) |
-| Sponsor (SPONSOR) | `kopi@ndalem.id` | apa saja (mock) |
-| Player (PLAYER) | `player1@ngesport.id` | apa saja (mock) |
+| Panitia | `bem@undip.ac.id` | kelola turnamen & tahap, billing |
+| Sponsor | `kopi@ndalem.id` | pendanaan proposal, slot iklan |
+| Player | `player1@ngesport.id` | pendaftaran tim/solo, LFG |
 
-Login tanpa password sungguhan — cukup email, cookie sesi 7 hari. Bisa ganti role cepat dari Navbar, dan logout lewat tombol **Keluar**.
+Masuk lewat `/login` memakai email akun terdaftar (tanpa password), atau tombol
+**Akses Cepat Akun Demo**. Panitia & sponsor baru perlu verifikasi admin.
 
-Halaman yang butuh login:
-- Role spesifik: `/organizer/*` (Panitia), `/sponsor` (Sponsor), `/player` (Player).
-- Role apa saja: `/lfg`, `/sponsors`, `/sponsors/[id]`, `/help`.
+## Alur produk
 
-## Alur demo 10 menit
+1. **Panitia** membuat turnamen → tagihan SaaS Rp180.000 dibayar lewat modal pembayaran.
+2. Tambah tahap (Fase Grup / Liga / Swiss / Babak Gugur) + preset gim; jadwal digenerate
+   otomatis dari peserta berstatus **PAID**.
+3. Input/koreksi skor: setiap perubahan tercatat di `MatchResultLog` (append-only). Jika
+   koreksi menggeser tim yang lolos, panitia mendapat banner peringatan.
+4. **Lanjut ke Tahap Berikutnya** mengunci tahap, mengambil tim lolos dari klasemen/bagan,
+   lalu memasangkannya silang di tahap berikutnya (BYE otomatis bila jumlah tim bukan pangkat 2).
+5. **Player** mendaftar tim atau solo (convenience fee Rp5.000 untuk solo), bayar lewat QRIS
+   atau transfer/VA/e-wallet.
+6. **Sponsor** mendanai proposal (success fee 10%) atau membeli slot iklan stream.
 
-1. **(1 mnt) Landing** — tamu lihat 3 masalah → 3 solusi + turnamen yang sedang live. Klik fitur → dilempar ke `/login`.
-2. **(1 mnt) Masuk** — klik "Masuk sebagai Panitia" → masuk dashboard.
-3. **(3 mnt) Panitia** — `/organizer` → Kelola MLBB Campus Cup (6 tim) → Generate Bracket (2 BYE otomatis) → input 2 skor → pemenang maju ★ → final → FINISHED.
-4. **(2 mnt) Proposal** — `+ Proposal` → isi target dana → simpan ke Directory → preview template + Cetak/PDF.
-5. **(2 mnt) Sponsor** — ganti role Sponsor → `/sponsors/[id]` → danai Rp 1jt → fee Rp 100rb, panitia Rp 900rb → `/sponsor` booking slot iklan → banner muncul di halaman turnamen.
-6. **(1 mnt) Player** — ganti role Player → `/player` daftar tim/solo (solo +fee Rp 2.500) → `/lfg` Ajak → Tim Terbentuk ✓.
-7. **(1 mnt) Billing** — `/organizer/billing`: SaaS + success fee 10% + badge langganan diskon 10%.
+## Tarif
 
-## Yang di-mock
-
-- Auth: login mock (email saja, tanpa password sungguhan), sesi cookie `ngesport_session`. Akun contoh otomatis jalan walau DB kosong (fallback Vercel).
-- Bayar: `mockPay` 1,2 dtk selalu sukses, ref `MOCK-XXXXXX`.
-- Proposal: template string tanpa AI. Stream: iframe YouTube + banner statis.
-- Format: single elimination saja. Tarif SaaS/loyalty asumsi kelompok, success fee 10% dari BMC.
+| Komponen | Nilai |
+|---|---|
+| SaaS fee panitia | Rp180.000 / acara (+Rp5.000 per tim di atas 16), diskon 10% untuk ≥3 acara |
+| Convenience fee solo player | Rp5.000 |
+| Success fee sponsor | 10% dari pendanaan |
 
 ## Struktur
 
 ```
-docs/ARSITEKTUR.md   # spec lengkap (referensi)
-prisma/              # schema + seed
-src/app/             # routes (login, organizer, sponsor, player, tournaments, ...)
-src/components/      # layout + ui
-src/lib/             # session, bracket, fees, proposal, db, demo fallback
+prisma/                  # schema (Stage, StageTeam, MatchResultLog) + seed
+src/lib/standings.ts     # mesin klasemen, tie-break, peluang lolos (Monte Carlo/enumerasi)
+src/lib/rulesets.ts      # preset MLBB, Valorant, PUBGM, Free Fire, eFootball
+src/lib/stage-schedule.ts# generator jadwal liga, grup, swiss
+src/lib/stage-transition.ts # klasemen → bagan silang, bagan → klasemen
+src/lib/bracket*.ts      # bagan single elimination + filter peserta PAID
+src/lib/payment.ts       # ringkasan invoice + nomor referensi
+src/app/                 # route publik, organizer, sponsor, player, admin
+tests/                   # 57 tes
 ```
+
+## Catatan operasional
+
+- Pembayaran memakai modal gateway internal (`PaymentGatewayModal`): QRIS `/QRISIBNU.jpeg`
+  dan transfer bank/e-wallet dengan verifikasi tersimulasi; status transaksi di database
+  berubah menjadi `PAID` setelah konfirmasi.
+- Aplikasi tetap dapat dirender tanpa database (fallback demo di `src/lib/demo.ts`), sehingga
+  halaman publik tidak pernah gagal saat deploy ke Vercel tanpa SQLite.
+- Rahasia hanya lewat environment variable `.env.local`.

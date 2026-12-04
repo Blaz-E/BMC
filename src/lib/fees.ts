@@ -20,11 +20,8 @@ export function calcTicket(entryFee: number, isSolo: boolean) {
   return { entryFee, convenienceFee, total: entryFee + convenienceFee };
 }
 
-export async function mockPay(
-  amount: number
-): Promise<{ ok: true; ref: string }> {
-  await new Promise((r) => setTimeout(r, 1200));
-  const ref = `MOCK-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-  void amount;
-  return { ok: true, ref };
+/** Nomor referensi invoice resmi: INV/NSP/2026/XXXXXX */
+export function invoiceNumber(seed?: number): string {
+  const n = (seed ?? Math.floor(Math.random() * 1_000_000)) % 1_000_000;
+  return `INV/NSP/2026/${String(n).padStart(6, "0")}`;
 }

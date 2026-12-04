@@ -7,9 +7,19 @@ import { gameColor, statusBadge } from "@/lib/data";
 import { calcTicket } from "@/lib/fees";
 import { registerAction } from "@/lib/actions";
 import { requireRole } from "@/lib/session";
+import { getInvoiceDetail, type InvoiceKind } from "@/lib/payment";
+import { PaymentGatewayModal } from "@/components/payment/PaymentGatewayModal";
 
-export default async function PlayerHome() {
+export default async function PlayerHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ invoice?: string }>;
+}) {
   await requireRole("PLAYER", "/player");
+  const { invoice } = await searchParams;
+  const [kind, invoiceId] = (invoice ?? "").split(":");
+  const invoiceDetail =
+    kind && invoiceId ? await getInvoiceDetail(kind as InvoiceKind, invoiceId).catch(() => null) : null;
   const tournaments = await withDemo(
     () =>
       db.tournament.findMany({
@@ -79,6 +89,7 @@ export default async function PlayerHome() {
           })}
         </div>
       </main>
+      {invoiceDetail && !invoiceDetail.paid && <PaymentGatewayModal invoice={invoiceDetail} />}
       <Footer />
     </div>
   );

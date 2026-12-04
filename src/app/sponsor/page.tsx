@@ -6,9 +6,19 @@ import { rupiah } from "@/lib/format";
 import { calcSponsorDeal } from "@/lib/fees";
 import { bookAdAction } from "@/lib/actions";
 import { requireRole } from "@/lib/session";
+import { getInvoiceDetail, type InvoiceKind } from "@/lib/payment";
+import { PaymentGatewayModal } from "@/components/payment/PaymentGatewayModal";
 
-export default async function SponsorHome() {
+export default async function SponsorHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ invoice?: string }>;
+}) {
   await requireRole("SPONSOR", "/sponsor");
+  const { invoice } = await searchParams;
+  const [kind, invoiceId] = (invoice ?? "").split(":");
+  const invoiceDetail =
+    kind && invoiceId ? await getInvoiceDetail(kind as InvoiceKind, invoiceId).catch(() => null) : null;
   const proposals = await withDemo(
     () =>
       db.sponsorProposal.findMany({
@@ -133,6 +143,7 @@ export default async function SponsorHome() {
           </div>
         </BrutaCard>
       </main>
+      {invoiceDetail && !invoiceDetail.paid && <PaymentGatewayModal invoice={invoiceDetail} />}
       <Footer />
     </div>
   );

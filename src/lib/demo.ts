@@ -1,4 +1,4 @@
-// Data dummy untuk Vercel: dipakai kalau SQLite tidak ada (build/prerender).
+// Data cadangan saat database tidak tersedia (build/prerender Vercel).
 // Di lokal, DB asli tetap dipakai. Bentuk field disamakan dengan seed.
 
 // Bungkus query DB: kalau tabel tidak ada (P2021 di Vercel), pakai fallback.
@@ -78,13 +78,61 @@ export const demoRegistrations = [
   { id: "r6", teamName: "Aura Kos", paymentStatus: "PAID", seed: 6 },
 ];
 
+export const demoStages = [
+  {
+    id: "demo-stage-group",
+    tournamentId: "demo-mlbb",
+    name: "Fase Grup",
+    order: 1,
+    format: "GROUP",
+    rulesetKey: "MLBB",
+    advanceCount: 4,
+    status: "ACTIVE",
+    teams: [
+      { registrationId: "r1", groupName: "A", seed: 1 },
+      { registrationId: "r2", groupName: "A", seed: 2 },
+      { registrationId: "r3", groupName: "A", seed: 3 },
+      { registrationId: "r4", groupName: "B", seed: 4 },
+      { registrationId: "r5", groupName: "B", seed: 5 },
+      { registrationId: "r6", groupName: "B", seed: 6 },
+    ],
+  },
+  {
+    id: "demo-stage-knockout",
+    tournamentId: "demo-mlbb",
+    name: "Babak Gugur / Playoffs",
+    order: 2,
+    format: "SINGLE_ELIMINATION",
+    rulesetKey: "MLBB",
+    advanceCount: 1,
+    status: "UPCOMING",
+    teams: [
+      { registrationId: "r1", groupName: null, seed: 1 },
+      { registrationId: "r4", groupName: null, seed: 2 },
+      { registrationId: "r2", groupName: null, seed: 3 },
+      { registrationId: "r5", groupName: null, seed: 4 },
+    ],
+  },
+];
+
+export const demoStageMatches = [
+  { id: "dm1", stageId: "demo-stage-group", round: 1, position: 0, teamAId: "r1", teamBId: "r2", scoreA: 2, scoreB: 0, winnerId: "r1", status: "DONE", isBye: false, nextMatchId: null, nextSlot: null, resultLogs: [{ id: "dl1", previousScoreA: null, previousScoreB: null, newScoreA: 2, newScoreB: 0, reason: "Input skor matchday", changedBy: "BEM FSM Undip", createdAt: new Date("2026-10-18T10:00:00") }] },
+  { id: "dm2", stageId: "demo-stage-group", round: 1, position: 1, teamAId: "r2", teamBId: "r3", scoreA: 1, scoreB: 1, winnerId: null, status: "DONE", isBye: false, nextMatchId: null, nextSlot: null, resultLogs: [{ id: "dl2", previousScoreA: 1, previousScoreB: 0, newScoreA: 1, newScoreB: 1, reason: "Koreksi: gol kedua dianulir wasit", changedBy: "BEM FSM Undip", createdAt: new Date("2026-10-18T11:00:00") }] },
+  { id: "dm3", stageId: "demo-stage-group", round: 1, position: 2, teamAId: "r1", teamBId: "r3", scoreA: null, scoreB: null, winnerId: null, status: "READY", isBye: false, nextMatchId: null, nextSlot: null, resultLogs: [] },
+  { id: "dm4", stageId: "demo-stage-group", round: 1, position: 3, teamAId: "r4", teamBId: "r5", scoreA: 2, scoreB: 1, winnerId: "r4", status: "DONE", isBye: false, nextMatchId: null, nextSlot: null, resultLogs: [] },
+  { id: "dm5", stageId: "demo-stage-group", round: 1, position: 4, teamAId: "r5", teamBId: "r6", scoreA: null, scoreB: null, winnerId: null, status: "READY", isBye: false, nextMatchId: null, nextSlot: null, resultLogs: [] },
+  { id: "dm6", stageId: "demo-stage-group", round: 1, position: 5, teamAId: "r4", teamBId: "r6", scoreA: 0, scoreB: 2, winnerId: "r6", status: "DONE", isBye: false, nextMatchId: null, nextSlot: null, resultLogs: [] },
+];
+
 export function demoTournamentDetail(id: string) {
   const base =
     demoTournaments.find((t) => t.id === id) ?? demoTournaments[0];
   return {
     ...base,
+    entryFee: base.entryFee ?? 0,
     registrations: demoRegistrations,
-    matches: [],
+    matches: demoStageMatches,
+    stages: demoStages,
     proposals: [
       {
         id: "demo-prop-1",

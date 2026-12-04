@@ -11,7 +11,10 @@ async function main() {
   await db.adSlot.deleteMany();
   await db.sponsorDeal.deleteMany();
   await db.sponsorProposal.deleteMany();
+  await db.matchResultLog.deleteMany();
   await db.match.deleteMany();
+  await db.stageTeam.deleteMany();
+  await db.stage.deleteMany();
   await db.registration.deleteMany();
   await db.helpTicket.deleteMany();
   await db.rejectedUser.deleteMany();
@@ -122,8 +125,9 @@ async function main() {
 
   // registrasi: t1 6 tim (ganjil demo BYE), t3 11 tim
   const teamNames1 = ["RRQ Kos", "Evosi Kos", "Onic Kost", "Alter Ego Kos", "Bigetron Kos", "Aura Kos"];
+  const t1Regs: Array<{ id: string; name: string }> = [];
   for (let i = 0; i < teamNames1.length; i++) {
-    await db.registration.create({
+    const reg = await db.registration.create({
       data: {
         tournamentId: t1.id,
         userId: players[i].id,
@@ -134,6 +138,7 @@ async function main() {
         amountPaid: 50000,
       },
     });
+    t1Regs.push({ id: reg.id, name: reg.teamName });
   }
 
   for (let i = 0; i < 11; i++) {
@@ -146,6 +151,112 @@ async function main() {
         seed: i + 1,
         paymentStatus: i < 8 ? "PAID" : "UNPAID",
         amountPaid: i < 8 ? 25000 : 0,
+      },
+    });
+  }
+
+  // ── Tahap multi-stage untuk t1: Fase Grup (2 grup) → Babak Gugur ──
+  const groupStage = await db.stage.create({
+    data: {
+      tournamentId: t1.id,
+      name: "Fase Grup",
+      order: 1,
+      format: "GROUP",
+      rulesetKey: "MLBB",
+      advanceCount: 4,
+      status: "ACTIVE",
+    },
+  });
+  const knockoutStage = await db.stage.create({
+    data: {
+      tournamentId: t1.id,
+      name: "Babak Gugur / Playoffs",
+      order: 2,
+      format: "SINGLE_ELIMINATION",
+      rulesetKey: "MLBB",
+      advanceCount: 1,
+      status: "UPCOMING",
+    },
+  });
+  for (let i = 0; i < t1Regs.length; i++) {
+    await db.stageTeam.create({
+      data: {
+        stageId: groupStage.id,
+        registrationId: t1Regs[i].id,
+        groupName: i < 3 ? "A" : "B",
+        seed: i + 1,
+      },
+    });
+  }
+  // 4 tim teratas (silang antar grup) sudah siap di babak gugur
+  const playoffSeeds = [0, 3, 1, 2]; // A1, B1, A2, B2
+  for (const [i, idx] of playoffSeeds.entries()) {
+    await db.stageTeam.create({
+      data: {
+        stageId: knockoutStage.id,
+        registrationId: t1Regs[idx].id,
+        seed: i + 1,
+      },
+    });
+  }
+
+  // Jadwal round-robin tiap grup + beberapa hasil + jejak audit skor
+  const groupMatches: Array<{ a: number; b: number; group: string; scores: [number, number] | null }> = [
+    { a: 0, b: 1, group: "A", scores: [2, 0] },
+    { a: 1, b: 2, group: "A", scores: [1, 1] },
+    { a: 0, b: 2, group: "A", scores: null },
+    { a: 3, b: 4, group: "B", scores: [2, 1] },
+    { a: 4, b: 5, group: "B", scores: null },
+    { a: 3, b: 5, group: "B", scores: [0, 2] },
+  ];
+  let mPos = 0;
+  for (const gm of groupMatches) {
+    const match = await db.match.create({
+      data: {
+        tournamentId: t1.id,
+        stageId: groupStage.id,
+        round: 1,
+        position: mPos++,
+        teamAId: t1Regs[gm.a].id,
+        teamBId: t1Regs[gm.b].id,
+        scoreA: gm.scores ? gm.scores[0] : null,
+        scoreB: gm.scores ? gm.scores[1] : null,
+        winnerId: gm.scores
+          ? gm.scores[0] === gm.scores[1]
+            ? null
+            : gm.scores[0] > gm.scores[1]
+              ? t1Regs[gm.a].id
+              : t1Regs[gm.b].id
+          : null,
+        status: gm.scores ? "DONE" : "READY",
+      },
+    });
+    if (gm.scores) {
+      await db.matchResultLog.create({
+        data: {
+          matchId: match.id,
+          newScoreA: gm.scores[0],
+          newScoreB: gm.scores[1],
+          reason: "Input skor matchday",
+          changedBy: "BEM FSM Undip",
+        },
+      });
+    }
+  }
+  // contoh koreksi skor: laga A2 vs A3 dicatat ulang (1-0 → 1-1)
+  const corrected = await db.match.findFirst({
+    where: { stageId: groupStage.id, teamAId: t1Regs[1].id, teamBId: t1Regs[2].id },
+  });
+  if (corrected) {
+    await db.matchResultLog.create({
+      data: {
+        matchId: corrected.id,
+        previousScoreA: 1,
+        previousScoreB: 0,
+        newScoreA: 1,
+        newScoreB: 1,
+        reason: "Koreksi: gol kedua dianulir wasit",
+        changedBy: "BEM FSM Undip",
       },
     });
   }
@@ -245,7 +356,7 @@ async function main() {
     },
   });
 
-  console.log("Seed OK: 3 organizer, 5 sponsor, 12 player, 1 admin, 4 turnamen, 6 proposal, 10 LFG");
+  console.log("Seed OK: 3 organizer, 5 sponsor, 12 player, 1 admin, 4 turnamen, 2 tahap (grup + gugur), 6 proposal, 10 LFG");
 }
 
 main()

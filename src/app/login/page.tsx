@@ -64,15 +64,9 @@ export default async function LoginPage({
                       className={input}
                     />
                   </div>
-                  <div>
-                    <label className="font-display text-[11px] font-bold">PASSWORD</label>
-                    <input
-                      name="password"
-                      type="password"
-                      defaultValue="demo123"
-                      className={input}
-                    />
-                  </div>
+                  <p className="font-body text-xs text-mutedcream">
+                    Tanpa password — cukup email akun terdaftar untuk masuk.
+                  </p>
                   <button
                     type="submit"
                     className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-arena px-5 py-3 font-display text-sm font-bold uppercase tracking-wide text-white shadow-bruta"
@@ -91,7 +85,7 @@ export default async function LoginPage({
             </div>
 
             <div>
-              <h2 className="font-display text-lg font-black">PILIH AKUN</h2>
+              <h2 className="font-display text-lg font-black">AKSES CEPAT AKUN DEMO</h2>
               <div className="mt-4 space-y-4">
                 {DEMO_ACCOUNTS.map((a) => (
                   <form key={a.role} action={loginAction}>

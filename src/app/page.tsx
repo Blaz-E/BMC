@@ -52,7 +52,12 @@ function Hero() {
           </h1>
           <div className="mt-6 flex flex-wrap gap-3">
             <BrutaLink href="/tournaments" variant="primary">Lihat Turnamen ↓</BrutaLink>
+            <BrutaLink href="/login" variant="sun">Mulai Kelola Acara</BrutaLink>
           </div>
+          <p className="mt-4 max-w-md font-body text-sm text-mutedcream">
+            Klasemen otomatis, bagan multi-tahap, pembayaran peserta, dan kemitraan sponsor UMKM
+            dalam satu dashboard — dipakai panitia kampus maupun komunitas.
+          </p>
         </div>
         <div className="relative">
           <BrutaCard className="rotate-[-2deg] bg-cream p-4 text-black">
@@ -160,8 +165,11 @@ async function TournamentGrid() {
     <section className="mx-auto max-w-6xl px-4 py-12">
       <div className="flex items-end justify-between gap-4">
         <h2 className="font-display text-2xl font-black text-cream">
-          TURNAMEN <span className="text-sun">AKTIF</span>
-        </h2>
+            TURNAMEN <span className="text-sun">AKTIF</span>
+          </h2>
+          <p className="mt-1 font-body text-xs text-mutedcream">
+            Daftar acara yang membuka slot tim dan pemain individu.
+          </p>
       </div>
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {tournaments.map((t) => (

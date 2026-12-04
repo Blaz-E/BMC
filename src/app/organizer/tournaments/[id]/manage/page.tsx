@@ -2,23 +2,35 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaTitle, Tag } from "@/components/ui/bruta";
+import { BracketBoard } from "@/components/tournament/BracketBoard";
+import { StandingsTable } from "@/components/tournament/StandingsTable";
 import { db } from "@/lib/db";
 import { demoTournamentDetail, withDemo } from "@/lib/demo";
 import { rupiah, tanggal } from "@/lib/format";
 import { statusBadge, gameColor } from "@/lib/data";
+import { RULESET_LIST, STAGE_FORMATS, rulesetByKey } from "@/lib/rulesets";
+import { computeStageView } from "@/lib/stage-view";
 import {
-  generateBracketAction,
-  submitScoreAction,
-  resetBracketAction,
+  advanceStageAction,
+  createStageAction,
+  generateLegacyBracketAction,
+  generateScheduleAction,
+  submitOrCorrectMatchScore,
 } from "./actions";
 import { requireRole } from "@/lib/session";
 
+const input =
+  "w-full rounded-xl border-[3px] border-black bg-white px-3 py-2 font-body text-sm font-medium text-black";
+
 export default async function ManagePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ stage?: string; warning?: string }>;
 }) {
   const { id } = await params;
+  const { stage: stageParam, warning } = await searchParams;
   await requireRole("ORGANIZER", `/organizer/tournaments/${id}/manage`);
   const t = await withDemo(
     () =>
@@ -26,7 +38,11 @@ export default async function ManagePage({
         where: { id },
         include: {
           registrations: { orderBy: { seed: "asc" } },
-          matches: { orderBy: [{ round: "asc" }, { position: "asc" }] },
+          matches: { orderBy: [{ round: "asc" }, { position: "asc" }], include: { resultLogs: true } },
+          stages: {
+            orderBy: { order: "asc" },
+            include: { teams: { orderBy: { seed: "asc" } } },
+          },
         },
       }),
     demoTournamentDetail(id)
@@ -34,14 +50,35 @@ export default async function ManagePage({
   if (!t) notFound();
 
   const regName = new Map(t.registrations.map((r) => [r.id, r.teamName]));
-  const nameOf = (rid: string | null) =>
-    !rid ? "???" : (regName.get(rid) ?? rid.slice(0, 6));
+  const nameOf = (rid: string | null) => (!rid ? "TBD" : (regName.get(rid) ?? rid.slice(0, 6)));
+  const paidCount = t.registrations.filter((r) => r.paymentStatus === "PAID").length;
 
-  const rounds = [...new Set(t.matches.map((m) => m.round))].sort(
-    (a, b) => a - b
-  );
-  const hasBracket = t.matches.length > 0;
-  const doneCount = t.matches.filter((m) => m.status === "DONE").length;
+  const stages = t.stages ?? [];
+  const activeStage =
+    stages.find((s) => s.id === stageParam) ??
+    stages.find((s) => s.status === "ACTIVE") ??
+    stages[0];
+
+  const activeMatches = activeStage
+    ? t.matches.filter((m) => m.stageId === activeStage.id)
+    : t.matches.filter((m) => !m.stageId);
+
+  const view = activeStage
+    ? computeStageView({
+        stage: activeStage,
+        teams: activeStage.teams.map((team) => ({
+          registrationId: team.registrationId,
+          teamName: nameOf(team.registrationId),
+          disqualified: team.disqualified,
+        })),
+        matches: activeMatches,
+      })
+    : null;
+
+  const auditLogs = activeMatches
+    .flatMap((m) => (m.resultLogs ?? []).map((log) => ({ ...log, match: m })))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 12);
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
@@ -53,184 +90,257 @@ export default async function ManagePage({
         </div>
         <BrutaTitle color="#8B5CF6">{t.title}</BrutaTitle>
         <p className="mt-2 font-body text-sm text-mutedcream">
-          {t.registrations.length}/{t.maxTeams} tim · Prize {rupiah(t.prizePool)}{" "}
-          · Mulai {tanggal(t.startDate)}
-          {hasBracket && ` · ${doneCount}/${t.matches.length} match selesai`}
+          {paidCount}/{t.maxTeams} tim PAID (dari {t.registrations.length} pendaftar) · Prize {rupiah(t.prizePool)} · Mulai {tanggal(t.startDate)}
         </p>
+
+        {warning && (
+          <div className="mt-4 rounded-2xl border-[3px] border-black bg-pending p-4 shadow-bruta">
+            <p className="font-display text-sm font-black uppercase text-black">⚠ Koreksi mengubah tim yang lolos</p>
+            <p className="mt-1 font-body text-sm font-bold text-black">{warning}</p>
+            <p className="mt-1 font-body text-xs text-black/70">
+              Periksa ulang klasemen dan bagan sebelum mengunci tahap ini.
+            </p>
+          </div>
+        )}
+
+        {/* TAB TAHAP */}
+        {stages.length > 0 && (
+          <div className="mt-6 flex flex-wrap gap-2">
+            {stages.map((stage) => (
+              <Link
+                key={stage.id}
+                href={`/organizer/tournaments/${t.id}/manage?stage=${stage.id}`}
+                className={`rounded-xl border-[3px] border-black px-4 py-2 font-display text-[11px] font-black uppercase tracking-wide ${
+                  activeStage?.id === stage.id ? "bg-sun text-black shadow-bruta" : "bg-elevated text-cream"
+                }`}
+              >
+                Tahap {stage.order}: {stage.name}
+              </Link>
+            ))}
+          </div>
+        )}
 
         {/* PESERTA */}
         <BrutaCard className="mt-6 p-5">
-          <p className="font-display text-sm font-black">
-            PESERTA ({t.registrations.length})
-          </p>
+          <p className="font-display text-sm font-black">PESERTA ({t.registrations.length})</p>
           {t.registrations.length < 2 ? (
-            <p className="mt-2 font-body text-sm text-mutedcream">
-              Minimal 2 tim untuk generate bracket.
-            </p>
+            <p className="mt-2 font-body text-sm text-mutedcream">Minimal 2 tim untuk membuat jadwal.</p>
           ) : (
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {t.registrations.map((r, i) => (
-                <div
-                  key={r.id}
-                  className="flex items-center justify-between rounded-xl border-2 border-black bg-elevated px-3 py-2"
-                >
-                  <span className="font-body text-sm font-bold">
-                    #{i + 1} {r.teamName}
-                  </span>
-                  <Tag
-                    color={r.paymentStatus === "PAID" ? "#22C55E" : "#F59E0B"}
-                  >
-                    {r.paymentStatus}
-                  </Tag>
+                <div key={r.id} className="flex items-center justify-between rounded-xl border-2 border-black bg-elevated px-3 py-2">
+                  <span className="font-body text-sm font-bold">#{i + 1} {r.teamName}</span>
+                  <Tag color={r.paymentStatus === "PAID" ? "#22C55E" : "#F59E0B"}>{r.paymentStatus}</Tag>
                 </div>
               ))}
             </div>
           )}
-          {!hasBracket ? (
-            <form action={generateBracketAction.bind(null, t.id)}>
-              <button
-                type="submit"
-                className="bruta-press mt-4 w-full cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta"
-              >
-                ⚡ Generate Bracket ({t.registrations.length} tim)
-              </button>
-            </form>
-          ) : (
-            <form action={resetBracketAction.bind(null, t.id)}>
-              <button
-                type="submit"
-                className="mt-4 cursor-pointer rounded-xl border-[3px] border-black bg-elevated px-4 py-2 font-display text-xs font-bold text-cream"
-              >
-                ↺ Reset bracket
+          <p className="mt-3 font-body text-xs text-mutedcream">
+            Hanya tim berstatus PAID yang masuk klasemen dan bagan. Tim PENDING otomatis tersaring.
+          </p>
+          {stages.length === 0 && (
+            <form action={generateLegacyBracketAction}>
+              <input type="hidden" name="tournamentId" value={t.id} />
+              <button type="submit" className="bruta-press mt-4 w-full cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta">
+                ⚡ Generate Bagan ({paidCount} tim PAID)
               </button>
             </form>
           )}
         </BrutaCard>
 
-        {/* BRACKET */}
-        {hasBracket && (
-          <div className="mt-6">
-            <p className="font-display text-lg font-black">
-              BRACKET
-            </p>
-            <div className="mt-4 flex gap-6 overflow-x-auto pb-4">
-              {rounds.map((r) => (
-                <div key={r} className="min-w-[260px]">
-                  <p className="mb-3 inline-block rounded-lg border-[3px] border-black bg-cream px-3 py-1 font-display text-xs font-black text-black">
-                    {r === rounds.length ? "FINAL" : r === 1 ? "R1" : `R${r}`}
+        {/* PANEL TAHAP AKTIF */}
+        {activeStage && view && (
+          <div className="mt-6 space-y-5">
+            <BrutaCard className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-display text-lg font-black">TAHAP {activeStage.order} · {activeStage.name}</p>
+                  <p className="font-body text-xs text-mutedcream">
+                    {activeStage.format.replace("_", " ")} · preset {rulesetByKey(activeStage.rulesetKey).label} · {activeStage.advanceCount} tim lolos · {activeStage.status}
                   </p>
-                  <div className="space-y-4">
-                    {t.matches
-                      .filter((m) => m.round === r)
-                      .map((m) =>
-                        m.isBye ? (
-                          <div
-                            key={m.id}
-                            className="bye-stripes rounded-2xl border-[3px] border-black p-4 shadow-bruta"
-                          >
-                            <span className="inline-block rotate-[-3deg] font-comic text-2xl text-sun">
-                              BYE!
-                            </span>
-                            <p className="mt-1 font-body text-xs font-bold text-cream">
-                              {nameOf(m.winnerId)} lolos otomatis
-                            </p>
-                          </div>
-                        ) : (
-                          <div
-                            key={m.id}
-                            className={`rounded-2xl border-[3px] border-black p-3 shadow-bruta ${
-                              m.status === "DONE" ? "bg-poplime" : "bg-cream"
-                            } text-black`}
-                          >
-                            <div className="flex items-center justify-between font-body text-sm font-bold">
-                              <span>{nameOf(m.teamAId)}</span>
-                              <span className="font-display">
-                                {m.scoreA ?? "–"}
-                                {m.winnerId === m.teamAId && m.teamAId
-                                  ? " ★"
-                                  : ""}
-                              </span>
-                            </div>
-                            <div className="mt-1 flex items-center justify-between border-t-2 border-dashed border-black/20 pt-1 font-body text-sm font-bold">
-                              <span>{nameOf(m.teamBId)}</span>
-                              <span className="font-display">
-                                {m.scoreB ?? "–"}
-                                {m.winnerId === m.teamBId && m.teamBId
-                                  ? " ★"
-                                  : ""}
-                              </span>
-                            </div>
-                            {m.status !== "DONE" &&
-                            m.teamAId &&
-                            m.teamBId ? (
-                              <form
-                                action={submitScoreAction}
-                                className="mt-2 flex gap-2"
-                              >
-                                <input
-                                  type="hidden"
-                                  name="matchId"
-                                  value={m.id}
-                                />
-                                <input
-                                  type="hidden"
-                                  name="tournamentId"
-                                  value={t.id}
-                                />
-                                <input
-                                  name="scoreA"
-                                  placeholder="A"
-                                  inputMode="numeric"
-                                  required
-                                  className="w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold"
-                                />
-                                <input
-                                  name="scoreB"
-                                  placeholder="B"
-                                  inputMode="numeric"
-                                  required
-                                  className="w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold"
-                                />
-                                <button
-                                  type="submit"
-                                  className="flex-1 cursor-pointer rounded-lg border-2 border-black bg-sun px-2 py-1 font-display text-[11px] font-black"
-                                >
-                                  OK
-                                </button>
-                              </form>
-                            ) : (
-                              <p className="mt-2 inline-block rounded-md border-2 border-black bg-white px-2 font-display text-[11px] font-black">
-                                {m.status === "DONE"
-                                  ? `MENANG: ${nameOf(m.winnerId)}`
-                                  : "MENUNGGU LAWAN..."}
-                              </p>
-                            )}
-                          </div>
-                        )
-                      )}
-                  </div>
                 </div>
-              ))}
-            </div>
+                <div className="flex flex-wrap gap-2">
+                  <form action={generateScheduleAction}>
+                    <input type="hidden" name="tournamentId" value={t.id} />
+                    <input type="hidden" name="stageId" value={activeStage.id} />
+                    <button type="submit" className="cursor-pointer rounded-xl border-[3px] border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black uppercase text-black">
+                      Generate Jadwal
+                    </button>
+                  </form>
+                  {activeStage.status !== "COMPLETED" && (
+                    <form action={advanceStageAction}>
+                      <input type="hidden" name="tournamentId" value={t.id} />
+                      <input type="hidden" name="stageId" value={activeStage.id} />
+                      <button type="submit" className="cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-3 py-2 font-display text-[11px] font-black uppercase text-black">
+                        Lanjut ke Tahap Berikutnya →
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+
+              {view.standings.needsLot && (
+                <p className="mt-3 rounded-xl border-2 border-black bg-pending px-3 py-2 font-body text-xs font-bold text-black">
+                  Ada poin identik dan semua tie-break sama — butuh undian (LOT) sebelum mengunci peringkat.
+                </p>
+              )}
+            </BrutaCard>
+
+            {!view.isKnockout && (
+              <div>
+                <p className="mb-2 font-display text-lg font-black">KLASEMEN</p>
+                <StandingsTable
+                  rows={view.standings.standings}
+                  qualifyCount={activeStage.advanceCount}
+                  odds={view.odds}
+                  oddsMethod={view.oddsMethod}
+                  needsLot={view.standings.needsLot}
+                  disqualified={view.disqualified}
+                  explanations={view.standings.explanations}
+                />
+              </div>
+            )}
+
+            {activeMatches.length > 0 ? (
+              <div>
+                <p className="mb-2 font-display text-lg font-black">
+                  {view.isKnockout ? "BAGAN" : "JADWAL & SKOR"}
+                </p>
+                {view.isKnockout ? (
+                  <BracketBoard matches={activeMatches} nameOf={nameOf} renderSlot={(match) => <ScoreForm match={match} tournamentId={t.id} />} />
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {activeMatches.map((match) => (
+                      <div key={match.id} className="rounded-2xl border-[3px] border-black bg-cream p-3 text-black shadow-bruta">
+                        <p className="font-display text-[10px] font-black uppercase text-black/60">
+                          Ronde {match.round} · {match.status}
+                        </p>
+                        <div className="mt-1 flex items-center justify-between font-body text-sm font-bold">
+                          <span>{nameOf(match.teamAId)}</span>
+                          <span className="font-display">{match.scoreA ?? "–"}</span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between border-t-2 border-dashed border-black/20 pt-1 font-body text-sm font-bold">
+                          <span>{nameOf(match.teamBId)}</span>
+                          <span className="font-display">{match.scoreB ?? "–"}</span>
+                        </div>
+                        <ScoreForm match={match} tournamentId={t.id} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <BrutaCard className="p-5">
+                <p className="font-body text-sm text-mutedcream">
+                  Belum ada jadwal pada tahap ini. Klik <b>Generate Jadwal</b> untuk membuat pertandingan dari peserta PAID.
+                </p>
+              </BrutaCard>
+            )}
+
+            {auditLogs.length > 0 && (
+              <BrutaCard className="p-5">
+                <p className="font-display text-sm font-black">JEJAK AUDIT SKOR (append-only)</p>
+                <div className="mt-3 space-y-2">
+                  {auditLogs.map((log) => (
+                    <div key={log.id} className="rounded-xl border-2 border-black bg-elevated px-3 py-2 font-body text-xs">
+                      <p className="font-bold">
+                        {nameOf(log.match.teamAId)} {log.newScoreA}–{log.newScoreB} {nameOf(log.match.teamBId)}
+                        {log.previousScoreA !== null && (
+                          <span className="ml-2 text-mutedcream">
+                            (sebelumnya {log.previousScoreA}–{log.previousScoreB})
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-mutedcream">
+                        {log.reason} · {log.changedBy} · {log.createdAt.toLocaleString("id-ID")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </BrutaCard>
+            )}
           </div>
         )}
 
+        {/* BUAT TAHAP BARU */}
+        <BrutaCard className="mt-6 p-5">
+          <p className="font-display text-sm font-black">+ TAMBAH TAHAP</p>
+          <form action={createStageAction} className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input type="hidden" name="tournamentId" value={t.id} />
+            <div>
+              <label className="font-display text-[10px] font-bold uppercase">Nama Tahap</label>
+              <input name="name" required minLength={3} defaultValue="Fase Grup" className={input} />
+            </div>
+            <div>
+              <label className="font-display text-[10px] font-bold uppercase">Format</label>
+              <select name="format" defaultValue="GROUP" className={input}>
+                {STAGE_FORMATS.map((format) => (
+                  <option key={format.value} value={format.value}>{format.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-display text-[10px] font-bold uppercase">Preset Gim</label>
+              <select name="rulesetKey" defaultValue={rulesetByKey("MLBB").key} className={input}>
+                {RULESET_LIST.map((ruleset) => (
+                  <option key={ruleset.key} value={ruleset.key}>{ruleset.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="font-display text-[10px] font-bold uppercase">Lolos</label>
+                <input name="advanceCount" type="number" min={0} max={64} defaultValue={4} className={input} />
+              </div>
+              <div>
+                <label className="font-display text-[10px] font-bold uppercase">Grup</label>
+                <input name="groupCount" type="number" min={1} max={8} defaultValue={2} className={input} />
+              </div>
+              <div>
+                <label className="font-display text-[10px] font-bold uppercase">Ronde Swiss</label>
+                <input name="swissRounds" type="number" min={1} max={10} defaultValue={3} className={input} />
+              </div>
+            </div>
+            <button type="submit" className="bruta-press cursor-pointer rounded-xl border-[3px] border-black bg-sun px-4 py-3 font-display text-xs font-black uppercase text-black shadow-bruta sm:col-span-2">
+              Buat Tahap + Generate Jadwal →
+            </button>
+          </form>
+        </BrutaCard>
+
         <div className="mt-6 flex gap-4">
-          <Link
-            href={`/tournaments/${t.id}`}
-            className="font-display text-xs font-bold text-sun underline"
-          >
-            → Lihat halaman publik
-          </Link>
-          <Link
-            href="/organizer"
-            className="font-display text-xs font-bold text-mutedcream underline"
-          >
-            ← Dashboard panitia
-          </Link>
+          <Link href={`/tournaments/${t.id}`} className="font-display text-xs font-bold text-sun underline">→ Lihat halaman publik</Link>
+          <Link href="/organizer" className="font-display text-xs font-bold text-mutedcream underline">← Dashboard panitia</Link>
         </div>
       </main>
       <Footer />
     </div>
+  );
+}
+
+function ScoreForm({
+  match,
+  tournamentId,
+}: {
+  match: { id: string; scoreA: number | null; scoreB: number | null; status: string };
+  tournamentId: string;
+}) {
+  return (
+    <details className="mt-2">
+      <summary className="cursor-pointer font-display text-[10px] font-black uppercase">
+        {match.status === "DONE" ? "Koreksi skor" : "Input skor"}
+      </summary>
+      <form action={submitOrCorrectMatchScore} className="mt-2 space-y-1">
+        <input type="hidden" name="matchId" value={match.id} />
+        <input type="hidden" name="tournamentId" value={tournamentId} />
+        <div className="flex gap-1">
+          <input name="scoreA" inputMode="numeric" required defaultValue={match.scoreA ?? ""} className="w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold text-black" />
+          <input name="scoreB" inputMode="numeric" required defaultValue={match.scoreB ?? ""} className="w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold text-black" />
+          <input name="reason" placeholder="Alasan koreksi…" className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-1 font-body text-[11px] font-bold text-black" />
+        </div>
+        <button type="submit" className="w-full cursor-pointer rounded-lg border-2 border-black bg-sun px-2 py-1 font-display text-[11px] font-black text-black">
+          Simpan skor
+        </button>
+      </form>
+    </details>
   );
 }

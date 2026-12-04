@@ -7,16 +7,26 @@ import { rupiah } from "@/lib/format";
 import { calcSponsorDeal } from "@/lib/fees";
 import { fundProposalAction } from "@/lib/actions";
 import { HOME_BY_ROLE, requireSession } from "@/lib/session";
+import { getInvoiceDetail, type InvoiceKind } from "@/lib/payment";
+import { PaymentGatewayModal } from "@/components/payment/PaymentGatewayModal";
 
 const input =
   "w-full rounded-xl border-[3px] border-black bg-white px-3 py-2 font-body text-sm font-medium text-black";
 
 export default async function ProposalDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ invoice?: string }>;
 }) {
   const { id } = await params;
+  const { invoice } = await searchParams;
+  const [invoiceKind, invoiceId] = (invoice ?? "").split(":");
+  const invoiceDetail =
+    invoiceKind && invoiceId
+      ? await getInvoiceDetail(invoiceKind as InvoiceKind, invoiceId).catch(() => null)
+      : null;
   const session = await requireSession(`/sponsors/${id}`);
   if (session.role === "PLAYER") redirect(HOME_BY_ROLE.PLAYER);
 
@@ -108,6 +118,7 @@ export default async function ProposalDetail({
 
         <BrutaLink href="/sponsors" variant="dark" className="mt-6 !py-2 !text-xs">← Kembali ke Directory</BrutaLink>
       </main>
+      {invoiceDetail && !invoiceDetail.paid && <PaymentGatewayModal invoice={invoiceDetail} />}
       <Footer />
     </div>
   );

@@ -182,8 +182,8 @@ export function Footer() {
       </div>
       <div className="border-t-2 border-black/40">
         <p className="mx-auto max-w-6xl px-4 py-4 font-body text-xs text-mutedcream">
-          © 2026 Nge-Sport. Semua harga dan transaksi pada platform ini adalah
-          simulasi.
+          © 2026 NGE-SPORT. Platform manajemen turnamen e-sports dan kemitraan
+          sponsor UMKM untuk komunitas &amp; kampus.
         </p>
       </div>
     </footer>

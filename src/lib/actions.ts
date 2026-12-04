@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { calcSponsorDeal, calcTicket, mockPay } from "@/lib/fees";
+import { calcSponsorDeal, calcTicket } from "@/lib/fees";
 import { buildProposal } from "@/lib/proposal";
 import { requireRole, requireSession, resolveActiveUserId } from "@/lib/session";
 
@@ -48,7 +48,7 @@ export async function createTournamentAction(formData: FormData) {
       prizePool: d.prizePool,
       streamUrl: d.streamUrl || null,
       status: "DRAFT",
-      saasFeePaid: true,
+      saasFeePaid: false,
     },
   });
 
@@ -65,7 +65,7 @@ export async function createTournamentAction(formData: FormData) {
 
   revalidatePath("/organizer");
   revalidatePath("/tournaments");
-  redirect(`/organizer/tournaments/${t.id}/manage`);
+  redirect(`/organizer/billing?invoice=SAAS:${t.id}`);
 }
 
 const proposalSchema = z.object({
@@ -135,22 +135,21 @@ export async function fundProposalAction(formData: FormData) {
 
   const sponsor = { id: await resolveActiveUserId(session) };
   const { platformFee, netToOrganizer } = calcSponsorDeal(amount);
-  const pay = await mockPay(amount);
 
-  await db.sponsorDeal.create({
+  const deal = await db.sponsorDeal.create({
     data: {
       proposalId,
       sponsorId: sponsor.id,
       amount,
       platformFee,
       netToOrganizer,
-      status: "PAID",
+      status: "PENDING",
     },
   });
-  void pay;
 
   revalidatePath("/sponsors");
   revalidatePath("/sponsor");
+  redirect(`/sponsors/${proposalId}?invoice=DEAL:${deal.id}`);
 }
 
 const registerSchema = z.object({
@@ -179,9 +178,8 @@ export async function registerAction(formData: FormData) {
 
   const isSolo = mode === "solo";
   const ticket = calcTicket(t.entryFee, isSolo);
-  const pay = await mockPay(ticket.total);
 
-  await db.registration.create({
+  const reg = await db.registration.create({
     data: {
       tournamentId,
       userId: player.id,
@@ -189,16 +187,15 @@ export async function registerAction(formData: FormData) {
       members: JSON.stringify(isSolo ? [player.name] : [player.name, "Mate 2", "Mate 3"]),
       isSoloPlayer: isSolo,
       seed: t._count.registrations + 1,
-      paymentStatus: "PAID",
+      paymentStatus: "UNPAID",
       amountPaid: ticket.total,
       convenienceFee: ticket.convenienceFee,
     },
   });
-  void pay;
 
   revalidatePath(`/tournaments/${tournamentId}`);
   revalidatePath("/player");
-  redirect(`/tournaments/${tournamentId}`);
+  redirect(`/player?invoice=REG:${reg.id}`);
 }
 
 const lfgActionSchema = z.object({
@@ -242,18 +239,24 @@ export async function bookAdAction(formData: FormData) {
   if (!parsed.success) throw new Error("Brand + teks banner wajib diisi.");
   const sponsor = { id: await resolveActiveUserId(session) };
 
-  await db.adBooking.create({
+  const slot = await db.adSlot.findUnique({ where: { id: parsed.data.slotId } });
+  if (!slot) throw new Error("Slot iklan tidak ditemukan.");
+
+  const booking = await db.adBooking.create({
     data: {
       slotId: parsed.data.slotId,
       sponsorId: sponsor.id,
       brandName: parsed.data.brandName,
       bannerText: parsed.data.bannerText,
       bannerColor: "#FFD02B",
+      amount: slot.price,
+      paymentStatus: "UNPAID",
     },
   });
 
   revalidatePath("/sponsor");
   revalidatePath("/tournaments");
+  redirect(`/sponsor?invoice=AD:${booking.id}`);
 }
 
 const helpSchema = z.object({
@@ -303,4 +306,40 @@ export async function replyTicketAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/help");
   redirect("/admin");
+}
+
+export async function confirmPaymentAction(kind: string, id: string) {
+  const session = await requireSession();
+  if (!kind || !id) throw new Error("Parameter konfirmasi pembayaran tidak lengkap");
+
+  if (kind === "REG") {
+    await db.registration.update({
+      where: { id },
+      data: { paymentStatus: "PAID" },
+    });
+    revalidatePath("/player");
+    revalidatePath("/tournaments");
+  } else if (kind === "DEAL") {
+    await db.sponsorDeal.update({
+      where: { id },
+      data: { status: "PAID" },
+    });
+    revalidatePath("/sponsor");
+    revalidatePath("/sponsors");
+  } else if (kind === "AD") {
+    await db.adBooking.update({
+      where: { id },
+      data: { paymentStatus: "PAID" },
+    });
+    revalidatePath("/sponsor");
+    revalidatePath("/tournaments");
+  } else if (kind === "SAAS") {
+    await db.tournament.update({
+      where: { id },
+      data: { saasFeePaid: true },
+    });
+    revalidatePath("/organizer");
+    revalidatePath("/organizer/billing");
+  }
+  void session;
 }
