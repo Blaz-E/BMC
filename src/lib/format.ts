@@ -14,3 +14,12 @@ export function tanggal(id: string | Date): string {
     year: "numeric",
   }).format(d);
 }
+
+export function tanggalJamWIB(date: Date): string {
+  const teks = new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+  return `${teks} WIB`;
+}
