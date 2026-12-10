@@ -18,7 +18,7 @@ export default async function SponsorshipPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  await requireRole("ORGANIZER", `/organizer/tournaments/${id}/sponsorship`);
+  const session = await requireRole("ORGANIZER", `/organizer/tournaments/${id}/sponsorship`);
   const t = await withDemo(
     () =>
       db.tournament.findUnique({
@@ -27,7 +27,7 @@ export default async function SponsorshipPage({
       }),
     demoTournamentDetail(id)
   );
-  if (!t) notFound();
+  if (!t || ("organizerId" in t && t.organizerId !== session.userId)) notFound();
 
   const preview = buildProposal({
     eventName: t.title,

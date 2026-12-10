@@ -6,7 +6,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { calcSponsorDeal } from "@/lib/fees";
 import { buildProposal } from "@/lib/proposal";
-import { requireRole, requireSession, resolveActiveUserId } from "@/lib/session";
+import { requireRole, requireSession, requireTournamentOwner, resolveActiveUserId } from "@/lib/session";
+import { registrationBlock } from "@/lib/registration";
+import { lfgView } from "@/lib/lfg";
 
 const newTournamentSchema = z.object({
   title: z.string().min(4).max(80),
@@ -80,7 +82,6 @@ const proposalSchema = z.object({
 });
 
 export async function createProposalAction(formData: FormData) {
-  await requireRole("ORGANIZER");
   const parsed = proposalSchema.safeParse({
     tournamentId: formData.get("tournamentId"),
     title: formData.get("title"),
@@ -91,6 +92,7 @@ export async function createProposalAction(formData: FormData) {
   if (!parsed.success) throw new Error("Form proposal belum valid.");
   const d = parsed.data;
 
+  await requireTournamentOwner(d.tournamentId);
   const t = await db.tournament.findUnique({ where: { id: d.tournamentId } });
   if (!t) throw new Error("Turnamen tidak ditemukan.");
 
@@ -176,8 +178,12 @@ export async function registerAction(formData: FormData) {
     include: { _count: { select: { registrations: true } } },
   });
   if (!t) throw new Error("Turnamen tidak ditemukan.");
-  if (t._count.registrations >= t.maxTeams) throw new Error("Slot penuh.");
   const player = { id: await resolveActiveUserId(session), name: session.name };
+  const existing = await db.registration.count({ where: { tournamentId, userId: player.id } });
+  // Form sudah disembunyikan di dashboard; kiriman basi cukup dikembalikan ke sana.
+  if (registrationBlock({ status: t.status, maxTeams: t.maxTeams, taken: t._count.registrations }, existing > 0)) {
+    redirect("/player");
+  }
 
   const isSolo = mode === "solo";
 
@@ -211,15 +217,37 @@ export async function lfgInviteAction(formData: FormData) {
     message: formData.get("message"),
   });
   if (!parsed.success) throw new Error("Pesan minimal 4 huruf.");
-  const player = { id: await resolveActiveUserId(session) };
+  const playerId = await resolveActiveUserId(session);
+  const post = await db.lfgPost.findUnique({ where: { id: parsed.data.postId }, include: { invites: true } });
 
-  await db.lfgInvite.create({
-    data: { postId: parsed.data.postId, fromUserId: player.id, message: parsed.data.message, accepted: true },
+  // Undangan menunggu (accepted: false); tim baru terbentuk setelah pemilik posting menerima.
+  if (post && lfgView(post, playerId) === "CAN_INVITE") {
+    await db.lfgInvite.create({
+      data: { postId: post.id, fromUserId: playerId, message: parsed.data.message },
+    });
+  }
+
+  revalidatePath("/lfg");
+}
+
+export async function lfgRespondAction(formData: FormData) {
+  const session = await requireRole("PLAYER");
+  const playerId = await resolveActiveUserId(session);
+  const invite = await db.lfgInvite.findUnique({
+    where: { id: String(formData.get("inviteId") ?? "") },
+    include: { post: { include: { invites: true } } },
   });
-  await db.lfgPost.update({
-    where: { id: parsed.data.postId },
-    data: { status: "TEAM_FORMED" },
-  });
+
+  if (invite && !invite.accepted && lfgView(invite.post, playerId) === "OWNER") {
+    if (formData.get("decision") === "terima") {
+      await db.$transaction([
+        db.lfgInvite.update({ where: { id: invite.id }, data: { accepted: true } }),
+        db.lfgPost.update({ where: { id: invite.postId }, data: { status: "TEAM_FORMED" } }),
+      ]);
+    } else if (formData.get("decision") === "tolak") {
+      await db.lfgInvite.delete({ where: { id: invite.id } });
+    }
+  }
 
   revalidatePath("/lfg");
 }
@@ -340,10 +368,11 @@ export async function confirmPaymentAction(kind: string, id: string) {
     revalidatePath("/sponsor");
     revalidatePath("/tournaments");
   } else if (kind === "SAAS") {
-    await db.tournament.update({
-      where: { id },
-      data: { saasFeePaid: true },
-    });
+    await requireTournamentOwner(id);
+    await db.tournament.update({ where: { id }, data: { saasFeePaid: true } });
+    await db.tournament.updateMany({ where: { id, status: "DRAFT" }, data: { status: "OPEN" } });
+    revalidatePath("/player");
+    revalidatePath("/tournaments");
     revalidatePath("/organizer");
     revalidatePath("/organizer/billing");
   }

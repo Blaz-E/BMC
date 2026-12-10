@@ -41,7 +41,7 @@ export default async function TournamentsPage() {
               <div className="px-4 pb-2 font-body text-xs text-mutedcream">Mulai · {tanggal(t.startDate)}</div>
               <div className="flex gap-2 px-4 pb-4">
                 <BrutaLink href={`/tournaments/${t.id}`} variant="sun" className="flex-1 !py-2 !text-xs">Lihat Detail →</BrutaLink>
-                {session?.role === "ORGANIZER" && (
+                {session?.role === "ORGANIZER" && "organizerId" in t && t.organizerId === session.userId && (
                   <BrutaLink href={`/organizer/tournaments/${t.id}/manage`} variant="lime" className="flex-1 !py-2 !text-xs">Kelola ⚙</BrutaLink>
                 )}
               </div>

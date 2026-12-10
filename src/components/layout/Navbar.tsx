@@ -92,7 +92,7 @@ export async function Navbar({ active }: { active?: string }) {
         ) : (
           <Link
             href="/login"
-            className="bruta-press ml-auto rounded-xl border-[3px] border-black bg-arena px-4 py-2 font-display text-xs font-bold uppercase tracking-wide text-white shadow-bruta sm:px-5 sm:py-3 sm:text-sm"
+            className="bruta-press hidden rounded-xl border-[3px] border-black bg-arena md:inline-block px-4 py-2 font-display text-xs font-bold uppercase tracking-wide text-white shadow-bruta sm:px-5 sm:py-3 sm:text-sm"
           >
             Masuk
           </Link>
@@ -113,6 +113,11 @@ export async function Navbar({ active }: { active?: string }) {
                 {item.label}
               </Link>
             ))}
+            {!session && (
+              <Link href="/login" className="py-3 font-bold text-sun">
+                Masuk
+              </Link>
+            )}
             {session && (
               <form action={logoutAction}>
                 <button type="submit" className="w-full cursor-pointer py-3 text-left text-poppink">

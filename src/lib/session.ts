@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 
 export type Role = "ORGANIZER" | "SPONSOR" | "PLAYER" | "ADMIN";
@@ -215,6 +215,14 @@ export async function requireRole(role: Role, nextPath?: string): Promise<Sessio
   if (session.role !== role) {
     redirect(HOME_BY_ROLE[session.role]);
   }
+  return session;
+}
+
+/** Untuk aksi panitia: hanya pemilik turnamen yang boleh mengubahnya. */
+export async function requireTournamentOwner(tournamentId: string): Promise<Session> {
+  const session = await requireRole("ORGANIZER");
+  const owned = await db.tournament.count({ where: { id: tournamentId, organizerId: session.userId } });
+  if (!owned) notFound();
   return session;
 }
 

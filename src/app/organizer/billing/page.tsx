@@ -14,22 +14,26 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<{ invoice?: string }>;
 }) {
-  await requireRole("ORGANIZER", "/organizer/billing");
+  const session = await requireRole("ORGANIZER", "/organizer/billing");
   const { invoice } = await searchParams;
   const [kind, invoiceId] = (invoice ?? "").split(":");
-  const invoiceDetail =
-    kind && invoiceId ? await getInvoiceDetail(kind as InvoiceKind, invoiceId).catch(() => null) : null;
   const tournaments = await withDemo(
     () =>
       db.tournament.findMany({
+        where: { organizerId: session.userId },
         include: { _count: { select: { registrations: true } } },
       }),
     demoTournaments
   );
   const deals = await withDemo(
-    () => db.sponsorDeal.findMany({ where: { status: "PAID" } }),
+    () => db.sponsorDeal.findMany({ where: { status: "PAID", proposal: { tournament: { organizerId: session.userId } } } }),
     demoDeals
   );
+  // Hanya tagihan turnamen milik sendiri yang boleh dibuka.
+  const invoiceDetail =
+    kind === "SAAS" && tournaments.some((t) => t.id === invoiceId)
+      ? await getInvoiceDetail(kind as InvoiceKind, invoiceId).catch(() => null)
+      : null;
   const saasRows = tournaments.map((t) => ({ t, fee: calcSaasFee(t.packageTier) }));
   const totalSaas = saasRows.reduce((s, r) => s + r.fee, 0);
   const totalDeal = deals.reduce((s, d) => s + d.amount, 0);

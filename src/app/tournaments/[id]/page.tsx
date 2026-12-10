@@ -37,6 +37,7 @@ export default async function Detail({
     demoTournamentDetail(id)
   );
   if (!t) notFound();
+  const isOwner = session?.role === "ORGANIZER" && "organizerId" in t && t.organizerId === session.userId;
 
   const funded = t.proposals.reduce(
     (sum, proposal) =>
@@ -182,7 +183,7 @@ export default async function Detail({
               ))}
             </div>
             <div className="mt-4 flex gap-2">
-              {session?.role === "ORGANIZER" && (
+              {isOwner && (
                 <>
                   <BrutaLink href={`/organizer/tournaments/${t.id}/manage`} variant="lime" className="flex-1 !py-2 !text-xs">Kelola Tahap ⚙</BrutaLink>
                   <BrutaLink href={`/organizer/tournaments/${t.id}/sponsorship`} variant="sun" className="flex-1 !py-2 !text-xs">+ Proposal</BrutaLink>
@@ -212,7 +213,7 @@ export default async function Detail({
             </div>
             <div className="mt-4 flex gap-2">
               <BrutaLink href="/sponsors" variant="sun" className="flex-1 !py-2 !text-xs">Directory →</BrutaLink>
-              {session?.role === "ORGANIZER" && (
+              {isOwner && (
                 <BrutaLink href={`/organizer/tournaments/${t.id}/sponsorship`} variant="lime" className="flex-1 !py-2 !text-xs">+ Proposal</BrutaLink>
               )}
             </div>

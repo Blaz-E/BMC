@@ -8,10 +8,11 @@ import { statusBadge, gameColor, statusLabel } from "@/lib/data";
 import { requireRole } from "@/lib/session";
 
 export default async function OrganizerHome() {
-  await requireRole("ORGANIZER", "/organizer");
+  const session = await requireRole("ORGANIZER", "/organizer");
   const tournaments = await withDemo(
     () =>
       db.tournament.findMany({
+        where: { organizerId: session.userId },
         orderBy: { startDate: "asc" },
         include: {
           _count: { select: { registrations: true, matches: true } },
