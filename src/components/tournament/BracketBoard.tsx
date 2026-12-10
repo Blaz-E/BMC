@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { bracketRounds, roundLabel } from "@/lib/bracket-engine";
 
 export type BracketMatchView = {
   id: string;
@@ -12,12 +13,6 @@ export type BracketMatchView = {
   status: string;
   isBye: boolean;
 };
-
-function roundLabel(round: number, totalRounds: number) {
-  if (round === totalRounds) return "FINAL";
-  if (round === totalRounds - 1) return "SEMIFINAL";
-  return `BABAK ${round}`;
-}
 
 /** Bagan single/double column read-only; form skor disuntik lewat renderSlot. */
 export function BracketBoard({
@@ -35,7 +30,7 @@ export function BracketBoard({
       {rounds.map((round) => (
         <div key={round} className="min-w-[260px]">
           <p className="mb-3 inline-block rounded-lg border-[3px] border-black bg-cream px-3 py-1 font-display text-xs font-black text-black">
-            {roundLabel(round, rounds.length)}
+            {roundLabel(round, bracketRounds(matches))}
           </p>
           <div className="space-y-4">
             {matches

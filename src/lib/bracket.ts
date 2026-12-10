@@ -148,9 +148,12 @@ export function advanceWinner(
   if (m.nextMatchId) {
     const next = map.get(m.nextMatchId);
     if (next && m.winnerId) {
-      if (m.nextSlot === "A") next.teamAId = m.winnerId;
-      else next.teamBId = m.winnerId;
-      if (next.teamAId && next.teamBId) next.status = "READY";
+      // Koreksi tanpa ganti pemenang tidak boleh membuka lagi laga berikutnya yang sudah selesai.
+      const slot = m.nextSlot === "A" ? "teamAId" : "teamBId";
+      if (next[slot] !== m.winnerId) {
+        next[slot] = m.winnerId;
+        if (next.teamAId && next.teamBId) next.status = "READY";
+      }
     }
   }
   return [...map.values()];

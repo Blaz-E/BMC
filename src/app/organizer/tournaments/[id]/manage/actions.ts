@@ -4,12 +4,20 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { applyScore, isBracketFinished, paidTeamIds, planBracket } from "@/lib/bracket-engine";
+import {
+  applyScore,
+  isBracketFinished,
+  isStageComplete,
+  isStandingsFinished,
+  nextRoundPairs,
+  paidTeamIds,
+  planBracket,
+} from "@/lib/bracket-engine";
 import { groupSchedule, leagueSchedule, swissSchedule, splitGroups, type ScheduleSlot } from "@/lib/stage-schedule";
-import { bracketToStandings, crossBracketFromGroups, standingsToCrossBracket } from "@/lib/stage-transition";
-import { standingConfig } from "@/lib/rulesets";
+import { bracketToStandings, firstRoundSlots } from "@/lib/stage-transition";
+import { rulesetForGame, standingConfig } from "@/lib/rulesets";
 import { calculateStandings, type StandingMatch } from "@/lib/standings";
-import { requireRole } from "@/lib/session";
+import { requireTournamentOwner } from "@/lib/session";
 
 type StageRow = {
   id: string;
@@ -30,6 +38,12 @@ async function paidRegistrations(tournamentId: string) {
   });
   return regs.filter((reg) => reg.paymentStatus === "PAID");
 }
+
+const setTournamentStatus = (id: string, status: "ONGOING" | "FINISHED") =>
+  db.tournament.update({ where: { id }, data: { status } });
+
+const hasStageAfter = async (tournamentId: string, order: number) =>
+  (await db.stage.count({ where: { tournamentId, order: { gt: order } } })) > 0;
 
 async function writeMatches(
   tournamentId: string,
@@ -54,8 +68,42 @@ async function writeMatches(
   });
 }
 
+/** Hanya babak 1; semifinal/final dibuat setelah babak sebelumnya tuntas. */
+async function writeFirstRound(tournamentId: string, stageId: string, fromFormat: string, qualified: string[]) {
+  await db.match.deleteMany({ where: { stageId } });
+  await writeMatches(tournamentId, stageId, firstRoundSlots(fromFormat, qualified));
+}
+
+async function qualifiedFrom(stage: StageRow) {
+  if (stage.format === "SINGLE_ELIMINATION") {
+    const matches = await db.match.findMany({ where: { stageId: stage.id } });
+    return bracketToStandings(matches).slice(0, stage.advanceCount || 1);
+  }
+  const { standings } = await stageStandings(stage);
+  return standings.slice(0, stage.advanceCount).map((row) => row.teamId);
+}
+
+/** Masukkan tim yang lolos ke tahap berikutnya. */
+async function fillStage(next: StageRow, fromFormat: string, qualified: string[]) {
+  await db.stageTeam.deleteMany({ where: { stageId: next.id } });
+  const groups = fromFormat === "GROUP" ? splitGroups(qualified, 2) : [];
+  await db.stageTeam.createMany({
+    data: qualified.map((registrationId, index) => ({
+      stageId: next.id,
+      registrationId,
+      seed: index + 1,
+      groupName: groups.find((group) => group.teamIds.includes(registrationId))?.name ?? null,
+    })),
+  });
+  await db.stage.update({ where: { id: next.id }, data: { status: "ACTIVE" } });
+  if (next.format === "SINGLE_ELIMINATION") {
+    await writeFirstRound(next.tournamentId, next.id, fromFormat, qualified);
+  }
+}
+
 export async function generateBracketAction(tournamentId: string, stageId?: string) {
-  await requireRole("ORGANIZER");
+  await requireTournamentOwner(tournamentId);
+  if (stageId && !(await db.stage.count({ where: { id: stageId, tournamentId } }))) throw new Error("Tahap tidak ditemukan");
   const regs = await paidRegistrations(tournamentId);
   if (regs.length < 2) throw new Error("Minimal 2 tim berstatus PAID untuk membuat bagan");
 
@@ -110,7 +158,6 @@ async function scheduleFor(format: string, teamIds: string[], formData?: FormDat
 }
 
 export async function createStageAction(formData: FormData) {
-  await requireRole("ORGANIZER");
   const parsed = stageSchema.safeParse({
     tournamentId: formData.get("tournamentId"),
     name: formData.get("name"),
@@ -122,6 +169,7 @@ export async function createStageAction(formData: FormData) {
   });
   if (!parsed.success) throw new Error("Formulir tahap belum valid");
   const d = parsed.data;
+  await requireTournamentOwner(d.tournamentId);
 
   const last = await db.stage.findFirst({
     where: { tournamentId: d.tournamentId },
@@ -135,18 +183,24 @@ export async function createStageAction(formData: FormData) {
       format: d.format,
       rulesetKey: d.rulesetKey,
       advanceCount: d.advanceCount,
-      status: "ACTIVE",
+      // Menunggu sampai tahap sebelumnya dikunci; baru saat itu tim yang lolos masuk.
+      status: last && last.status !== "COMPLETED" ? "UPCOMING" : "ACTIVE",
     },
   });
+  if (stage.status === "UPCOMING") {
+    revalidatePath(managePath(d.tournamentId));
+    revalidatePath(`/tournaments/${d.tournamentId}`);
+    return;
+  }
 
-  const regs = await paidRegistrations(d.tournamentId);
+  const teamIds = last ? await qualifiedFrom(last) : paidTeamIds(await paidRegistrations(d.tournamentId));
   const teams = splitGroups(
-    paidTeamIds(regs),
+    teamIds,
     d.format === "GROUP" ? Number(d.groupCount ?? 2) : 1
   );
   const groups = d.format === "GROUP" ? teams : [];
   await db.stageTeam.createMany({
-    data: paidTeamIds(regs).map((registrationId, index) => ({
+    data: teamIds.map((registrationId, index) => ({
       stageId: stage.id,
       registrationId,
       seed: index + 1,
@@ -157,9 +211,14 @@ export async function createStageAction(formData: FormData) {
   });
 
   if (d.format === "SINGLE_ELIMINATION") {
-    await generateBracketAction(d.tournamentId, stage.id);
+    if (last) {
+      await writeFirstRound(d.tournamentId, stage.id, last.format, teamIds);
+      if (teamIds.length >= 2) await setTournamentStatus(d.tournamentId, "ONGOING");
+    } else {
+      await generateBracketAction(d.tournamentId, stage.id);
+    }
   } else {
-    const slots = await scheduleFor(d.format, paidTeamIds(regs), formData);
+    const slots = await scheduleFor(d.format, teamIds, formData);
     const groupOf = new Map(
       groups.flatMap((g) => g.teamIds.map((teamId) => [teamId, g.name] as const))
     );
@@ -168,6 +227,7 @@ export async function createStageAction(formData: FormData) {
       stage.id,
       slots.map((slot) => ({ ...slot, groupName: slot.groupName ?? groupOf.get(slot.teamAId) }))
     );
+    if (slots.length > 0) await setTournamentStatus(d.tournamentId, "ONGOING");
   }
 
   revalidatePath(managePath(d.tournamentId));
@@ -175,13 +235,14 @@ export async function createStageAction(formData: FormData) {
 }
 
 export async function generateScheduleAction(formData: FormData) {
-  await requireRole("ORGANIZER");
   const tournamentId = String(formData.get("tournamentId") ?? "");
   const stageId = String(formData.get("stageId") ?? "");
   if (!tournamentId || !stageId) throw new Error("Tahap tidak valid");
+  await requireTournamentOwner(tournamentId);
 
-  const stage = await db.stage.findUnique({ where: { id: stageId } });
+  const stage = await db.stage.findFirst({ where: { id: stageId, tournamentId } });
   if (!stage) throw new Error("Tahap tidak ditemukan");
+  if (stage.status === "UPCOMING") throw new Error("Tahap sebelumnya belum dikunci");
 
   const stageTeams = await db.stageTeam.findMany({
     where: { stageId },
@@ -195,11 +256,23 @@ export async function generateScheduleAction(formData: FormData) {
   await db.match.deleteMany({ where: { tournamentId, stageId } });
 
   if (stage.format === "SINGLE_ELIMINATION") {
-    await generateBracketAction(tournamentId, stageId);
+    const previous = await db.stage.findFirst({
+      where: { tournamentId, order: { lt: stage.order } },
+      orderBy: { order: "desc" },
+    });
+    if (!previous) {
+      await generateBracketAction(tournamentId, stageId);
+      return;
+    }
+    await writeFirstRound(tournamentId, stageId, previous.format, teamIds);
+    await setTournamentStatus(tournamentId, "ONGOING");
+    revalidatePath(managePath(tournamentId));
+    revalidatePath(`/tournaments/${tournamentId}`);
     return;
   }
   const slots = await scheduleFor(stage.format, teamIds, formData);
   await writeMatches(tournamentId, stageId, slots);
+  if (slots.length > 0) await setTournamentStatus(tournamentId, "ONGOING");
   revalidatePath(managePath(tournamentId));
   revalidatePath(`/tournaments/${tournamentId}`);
 }
@@ -246,7 +319,6 @@ async function stageStandings(stage: StageRow) {
 }
 
 export async function submitOrCorrectMatchScore(formData: FormData) {
-  const session = await requireRole("ORGANIZER");
   const parsed = scoreSchema.safeParse({
     matchId: formData.get("matchId"),
     tournamentId: formData.get("tournamentId"),
@@ -257,7 +329,9 @@ export async function submitOrCorrectMatchScore(formData: FormData) {
   if (!parsed.success) throw new Error("Skor harus angka 0-99");
   const { matchId, tournamentId, scoreA, scoreB } = parsed.data;
 
-  const match = await db.match.findUnique({ where: { id: matchId } });
+  const session = await requireTournamentOwner(tournamentId);
+
+  const match = await db.match.findFirst({ where: { id: matchId, tournamentId } });
   if (!match) throw new Error("Laga tidak ditemukan");
   const stage = match.stageId ? await db.stage.findUnique({ where: { id: match.stageId } }) : null;
   const isKnockout = stage?.format === "SINGLE_ELIMINATION";
@@ -321,9 +395,20 @@ export async function submitOrCorrectMatchScore(formData: FormData) {
         },
       });
     }
-    const refreshed = await db.match.findMany({ where: { tournamentId } });
-    if (isBracketFinished(refreshed)) {
-      await db.tournament.update({ where: { id: tournamentId }, data: { status: "FINISHED" } });
+    // Hanya laga bagan ini: ronde liga/grup tidak boleh ikut menentukan final.
+    const bracket = await db.match.findMany({ where: { tournamentId, stageId: match.stageId } });
+    for (const { fromA, fromB, ...pair } of nextRoundPairs(bracket)) {
+      const created = await db.match.create({
+        data: { ...pair, tournamentId, stageId: match.stageId, status: "READY" },
+      });
+      await db.match.update({ where: { id: fromA }, data: { nextMatchId: created.id, nextSlot: "A" } });
+      await db.match.update({ where: { id: fromB }, data: { nextMatchId: created.id, nextSlot: "B" } });
+    }
+    // Selesai ditetapkan saat tahap dikunci; bagan lama tanpa tahap tidak punya tombol kunci.
+    if (!isBracketFinished(bracket)) {
+      await db.tournament.updateMany({ where: { id: tournamentId, status: "FINISHED" }, data: { status: "ONGOING" } });
+    } else if (!stage || (stage.status === "COMPLETED" && !(await hasStageAfter(tournamentId, stage.order)))) {
+      await setTournamentStatus(tournamentId, "FINISHED");
     }
   } else {
     await db.match.update({
@@ -335,6 +420,13 @@ export async function submitOrCorrectMatchScore(formData: FormData) {
         status: "DONE",
       },
     });
+    await db.tournament.updateMany({ where: { id: tournamentId, status: "OPEN" }, data: { status: "ONGOING" } });
+    if (stage) {
+      const matches = await db.match.findMany({ where: { stageId: stage.id } });
+      if (isStandingsFinished(stage.status, await hasStageAfter(tournamentId, stage.order), matches)) {
+        await setTournamentStatus(tournamentId, "FINISHED");
+      }
+    }
   }
 
   let warning = "";
@@ -364,63 +456,26 @@ export async function submitOrCorrectMatchScore(formData: FormData) {
 }
 
 export async function advanceStageAction(formData: FormData) {
-  await requireRole("ORGANIZER");
   const tournamentId = String(formData.get("tournamentId") ?? "");
   const stageId = String(formData.get("stageId") ?? "");
   if (!tournamentId || !stageId) throw new Error("Tahap tidak valid");
+  await requireTournamentOwner(tournamentId);
 
-  const stage = await db.stage.findUnique({ where: { id: stageId } });
+  const stage = await db.stage.findFirst({ where: { id: stageId, tournamentId } });
   if (!stage) throw new Error("Tahap tidak ditemukan");
+  if (stage.status !== "ACTIVE") throw new Error("Tahap ini tidak sedang berjalan");
+  if (!isStageComplete(stage.format, await db.match.findMany({ where: { stageId } }))) {
+    throw new Error("Selesaikan semua laga sebelum mengunci tahap");
+  }
   const next = await db.stage.findFirst({
     where: { tournamentId, order: { gt: stage.order } },
     orderBy: { order: "asc" },
   });
-
-  let qualified: string[] = [];
-  if (stage.format === "SINGLE_ELIMINATION") {
-    const matches = await db.match.findMany({ where: { stageId } });
-    qualified = bracketToStandings(matches).slice(0, stage.advanceCount || 1);
-  } else {
-    const standings = await stageStandings(stage);
-    qualified = standings.standings.slice(0, stage.advanceCount).map((row) => row.teamId);
-  }
+  const qualified = await qualifiedFrom(stage);
 
   await db.stage.update({ where: { id: stageId }, data: { status: "COMPLETED" } });
-
-  if (next) {
-    await db.stageTeam.deleteMany({ where: { stageId: next.id } });
-    const groups = stage.format === "GROUP" ? splitGroups(qualified, 2) : [];
-    await db.stageTeam.createMany({
-      data: qualified.map((registrationId, index) => ({
-        stageId: next.id,
-        registrationId,
-        seed: index + 1,
-        groupName:
-          groups.find((group) => group.teamIds.includes(registrationId))?.name ?? null,
-      })),
-    });
-    await db.stage.update({ where: { id: next.id }, data: { status: "ACTIVE" } });
-
-    if (next.format === "SINGLE_ELIMINATION" && qualified.length >= 2) {
-      await db.match.deleteMany({ where: { stageId: next.id } });
-      const pairs =
-        stage.format === "GROUP" && groups.length === 2
-          ? crossBracketFromGroups(groups.map((group) => group.teamIds))
-          : standingsToCrossBracket(qualified.map((teamId) => ({ teamId })));
-      await writeMatches(
-        tournamentId,
-        next.id,
-        pairs.map((pair, index) => ({
-          teamAId: pair.teamAId,
-          teamBId: pair.teamBId,
-          round: 1,
-          position: index,
-          status: pair.teamAId && pair.teamBId ? "READY" : "PENDING",
-          isBye: !pair.teamAId || !pair.teamBId,
-        }))
-      );
-    }
-  }
+  if (next) await fillStage(next, stage.format, qualified);
+  else await setTournamentStatus(tournamentId, "FINISHED");
 
   revalidatePath(managePath(tournamentId));
   revalidatePath(`/tournaments/${tournamentId}`);
@@ -429,6 +484,22 @@ export async function advanceStageAction(formData: FormData) {
 
 export async function generateLegacyBracketAction(formData: FormData) {
   const tournamentId = String(formData.get("tournamentId") ?? "");
-  await generateBracketAction(tournamentId);
+  await requireTournamentOwner(tournamentId);
+  // Bagan lama tanpa tahap tetap disusun ulang seperti semula.
+  if (await db.match.count({ where: { tournamentId, stageId: null } })) return generateBracketAction(tournamentId);
+  if (await db.stage.count({ where: { tournamentId } })) return;
+  if ((await paidRegistrations(tournamentId)).length < 2) {
+    throw new Error("Minimal 2 tim berstatus PAID untuk membuat bagan");
+  }
+  // Dibuat sebagai tahap agar bisa dikunci seperti tahap lain.
+  const stage = new FormData();
+  for (const [key, value] of Object.entries({
+    tournamentId,
+    name: "Babak Gugur",
+    format: "SINGLE_ELIMINATION",
+    rulesetKey: rulesetForGame((await db.tournament.findUniqueOrThrow({ where: { id: tournamentId } })).game).key,
+    advanceCount: "1",
+  })) stage.set(key, value);
+  await createStageAction(stage);
 }
 

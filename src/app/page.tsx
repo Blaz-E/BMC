@@ -1,4 +1,5 @@
 import { Navbar, Footer } from "@/components/layout/Navbar";
+import { bracketRounds, roundLabel } from "@/lib/bracket-engine";
 import Link from "next/link";
 import { BrutaLink, BrutaCard, Sticker, Tag } from "@/components/ui/bruta";
 import { gameColor, statusBadge, statusLabel } from "@/lib/data";
@@ -236,7 +237,7 @@ function BracketPreview({
           {rounds.map((r) => (
             <div key={r} className="min-w-[260px]">
               <p className="mb-3 inline-block rounded-lg border-[3px] border-black bg-cream px-3 py-1 font-display text-xs font-black text-black">
-                {r === rounds.length ? "FINAL" : r === 1 ? "R1" : `R${r}`}
+                {roundLabel(r, bracketRounds(tournament.matches))}
               </p>
               <div className="space-y-4">
                 {tournament.matches
@@ -298,13 +299,15 @@ function BracketPreview({
 }
 
 export default async function Home() {
+  // Bagan hanya dari laga gugur; stageId null = bagan lama tanpa tahap.
+  const knockout = { OR: [{ stageId: null }, { stage: { format: "SINGLE_ELIMINATION" as const } }] };
   const bracketTournament = await withDemo(
     () =>
       db.tournament.findFirst({
-        where: { matches: { some: {} } },
+        where: { matches: { some: knockout } },
         orderBy: { startDate: "asc" },
         include: {
-          matches: { orderBy: [{ round: "asc" }, { position: "asc" }] },
+          matches: { where: knockout, orderBy: [{ round: "asc" }, { position: "asc" }] },
           registrations: { select: { id: true, teamName: true } },
         },
       }),

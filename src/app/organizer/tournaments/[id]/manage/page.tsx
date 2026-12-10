@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { BracketBoard } from "@/components/tournament/BracketBoard";
+import { isStageComplete } from "@/lib/bracket-engine";
 import { StandingsTable } from "@/components/tournament/StandingsTable";
 import { db } from "@/lib/db";
 import { demoTournamentDetail, withDemo } from "@/lib/demo";
@@ -32,7 +33,7 @@ export default async function ManagePage({
 }) {
   const { id } = await params;
   const { stage: stageParam, warning } = await searchParams;
-  await requireRole("ORGANIZER", `/organizer/tournaments/${id}/manage`);
+  const session = await requireRole("ORGANIZER", `/organizer/tournaments/${id}/manage`);
   const t = await withDemo(
     () =>
       db.tournament.findUnique({
@@ -48,7 +49,7 @@ export default async function ManagePage({
       }),
     demoTournamentDetail(id)
   );
-  if (!t) notFound();
+  if (!t || ("organizerId" in t && t.organizerId !== session.userId)) notFound();
 
   const regName = new Map(t.registrations.map((r) => [r.id, r.teamName]));
   const nameOf = (rid: string | null) => (!rid ? "TBD" : (regName.get(rid) ?? rid.slice(0, 6)));
@@ -77,6 +78,9 @@ export default async function ManagePage({
     : null;
 
   const hasResults = activeMatches.some((m) => !m.isBye && m.status === "DONE");
+  const waiting = activeStage?.status === "UPCOMING";
+  const canLock = activeStage ? isStageComplete(activeStage.format, activeMatches) : false;
+  const isLastStage = !stages.some((s) => activeStage && s.order > activeStage.order);
 
   const auditLogs = activeMatches
     .flatMap((m) => (m.resultLogs ?? []).map((log) => ({ ...log, match: m })))
@@ -163,31 +167,44 @@ export default async function ManagePage({
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <form action={generateScheduleAction}>
-                    <input type="hidden" name="tournamentId" value={t.id} />
-                    <input type="hidden" name="stageId" value={activeStage.id} />
-                    <SubmitButton
-                      disabled={hasResults}
-                      confirm={activeMatches.length > 0 ? "Susun ulang jadwal tahap ini? Jadwal yang ada akan diganti." : undefined}
-                      className="min-h-11 cursor-pointer rounded-xl border-[3px] border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black uppercase text-black"
-                    >
-                      {activeMatches.length > 0 ? "Susun Ulang Jadwal" : "Buat Jadwal"}
-                    </SubmitButton>
-                  </form>
-                  {activeStage.status !== "COMPLETED" && (
+                  {!waiting && (
+                    <form action={generateScheduleAction}>
+                      <input type="hidden" name="tournamentId" value={t.id} />
+                      <input type="hidden" name="stageId" value={activeStage.id} />
+                      <SubmitButton
+                        disabled={hasResults}
+                        confirm={activeMatches.length > 0 ? "Susun ulang jadwal tahap ini? Jadwal yang ada akan diganti." : undefined}
+                        className="min-h-11 cursor-pointer rounded-xl border-[3px] border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black uppercase text-black"
+                      >
+                        {activeMatches.length > 0 ? "Susun Ulang Jadwal" : "Buat Jadwal"}
+                      </SubmitButton>
+                    </form>
+                  )}
+                  {activeStage.status === "ACTIVE" && (
                     <form action={advanceStageAction}>
                       <input type="hidden" name="tournamentId" value={t.id} />
                       <input type="hidden" name="stageId" value={activeStage.id} />
                       <SubmitButton
-                        confirm="Kunci tahap ini dan loloskan tim ke tahap berikutnya? Pastikan semua skor sudah benar."
+                        disabled={!canLock}
+                        confirm={
+                          isLastStage
+                            ? "Kunci tahap terakhir dan selesaikan turnamen? Pastikan semua skor sudah benar."
+                            : "Kunci tahap ini dan loloskan tim ke tahap berikutnya? Pastikan semua skor sudah benar."
+                        }
                         className="min-h-11 cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-3 py-2 font-display text-[11px] font-black uppercase text-black"
                       >
-                        Lanjut ke Tahap Berikutnya →
+                        {isLastStage ? "Kunci & Selesaikan" : "Lanjut ke Tahap Berikutnya →"}
                       </SubmitButton>
                     </form>
                   )}
                 </div>
               </div>
+
+              {activeStage.status === "ACTIVE" && !canLock && activeMatches.length > 0 && (
+                <p className="mt-2 font-body text-xs text-mutedcream">
+                  Tahap bisa dikunci setelah semua laga selesai{view.isKnockout ? ", termasuk final" : ""}.
+                </p>
+              )}
 
               {hasResults && (
                 <p className="mt-2 font-body text-xs text-mutedcream">
@@ -202,7 +219,7 @@ export default async function ManagePage({
               )}
             </BrutaCard>
 
-            {!view.isKnockout && (
+            {!view.isKnockout && !waiting && (
               <div>
                 <p className="mb-2 font-display text-lg font-black">KLASEMEN</p>
                 <StandingsTable
@@ -248,7 +265,13 @@ export default async function ManagePage({
             ) : (
               <BrutaCard className="p-5">
                 <p className="font-body text-sm text-mutedcream">
-                  Belum ada jadwal pada tahap ini. Klik <b>Buat Jadwal</b> untuk membuat pertandingan dari peserta yang sudah lunas.
+                  {waiting ? (
+                    "Menunggu tahap sebelumnya dikunci. Tim yang lolos akan masuk ke tahap ini."
+                  ) : (
+                    <>
+                      Belum ada jadwal pada tahap ini. Klik <b>Buat Jadwal</b> untuk membuat pertandingan.
+                    </>
+                  )}
                 </p>
               </BrutaCard>
             )}

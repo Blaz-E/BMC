@@ -1,4 +1,5 @@
 import { seedOrder } from "./bracket";
+import { splitGroups } from "./stage-schedule";
 import type { StandingRow } from "./standings";
 
 export type KnockoutPair = { teamAId: string | null; teamBId: string | null };
@@ -41,6 +42,28 @@ export function crossBracketFromGroups(groups: string[][]): KnockoutPair[] {
   const leftover = podium.flatMap((teams) => teams.slice(2));
   if (leftover.length > 1) pairs.push(...standingsToCrossBracket(leftover.map((teamId) => ({ teamId }))));
   return pairs;
+}
+
+/** Babak 1 gugur dari peserta lolos (urut peringkat). Lawan BYE langsung lolos. */
+export function firstRoundSlots(fromFormat: string, qualified: string[]) {
+  if (qualified.length < 2) return [];
+  // Silang antar grup hanya memuat 4 tim; selain itu pakai urutan peringkat agar tak ada tim hilang.
+  const pairs =
+    fromFormat === "GROUP" && qualified.length === 4
+      ? crossBracketFromGroups(splitGroups(qualified, 2).map((group) => group.teamIds))
+      : standingsToCrossBracket(qualified.map((teamId) => ({ teamId })));
+  return pairs.map(({ teamAId, teamBId }, position) => {
+    const isBye = !teamAId || !teamBId;
+    return {
+      teamAId,
+      teamBId,
+      round: 1,
+      position,
+      isBye,
+      status: isBye ? ("DONE" as const) : ("READY" as const),
+      winnerId: isBye ? (teamAId ?? teamBId) : null,
+    };
+  });
 }
 
 /** Pemenang bagan kualifikasi, diurutkan dari juara ke bawah, untuk diisi ke tahap liga/grup final. */

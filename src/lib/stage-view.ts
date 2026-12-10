@@ -45,7 +45,7 @@ export function computeStageView({ stage, teams, matches }: StageViewInput): Sta
     baseMatches
   );
 
-  const standings = calculateStandings({
+  const calculated = calculateStandings({
     teams: teams.map((team) => ({ id: team.registrationId, name: team.teamName, paid: true })),
     matches: standingMatches,
     config: {
@@ -58,6 +58,8 @@ export function computeStageView({ stage, teams, matches }: StageViewInput): Sta
   const remaining = matches.filter(
     (match) => match.status !== "DONE" && match.teamAId && match.teamBId
   );
+  // Undian hanya relevan untuk urutan akhir klasemen: bukan bagan, dan setelah semua laga tuntas.
+  const standings = { ...calculated, needsLot: !isKnockout && remaining.length === 0 && calculated.needsLot };
   const canSimulate =
     !isKnockout && stage.advanceCount > 0 && remaining.length > 0 && teams.length > stage.advanceCount;
 
