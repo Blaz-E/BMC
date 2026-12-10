@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { db } from "@/lib/db";
@@ -160,31 +161,29 @@ export default async function AdminPage({
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       <form action={approveUserAction.bind(null, u.id)}>
-                        <button
-                          type="submit"
+                        <SubmitButton
                           className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-4 py-2 font-display text-xs font-bold uppercase text-black shadow-bruta-sm sm:w-auto"
                         >
                           Setujui
-                        </button>
+                        </SubmitButton>
                       </form>
                       <form
                         action={rejectUserAction}
                         className="flex items-center gap-2"
                       >
                         <input type="hidden" name="userId" value={u.id} />
-                        <input
+                        <input aria-label="Alasan penolakan"
                           name="reason"
                           required
                           minLength={3}
                           placeholder="Alasan tolak"
                           className="rounded-xl border-[3px] border-black bg-white px-3 py-2 font-body text-xs font-medium text-black"
                         />
-                        <button
-                          type="submit"
+                        <SubmitButton
                           className="bruta-press cursor-pointer rounded-xl border-[3px] border-black bg-lose px-4 py-2 font-display text-xs font-bold uppercase text-white shadow-bruta-sm"
                         >
                           Tolak
-                        </button>
+                        </SubmitButton>
                       </form>
                     </div>
                   </div>
@@ -316,19 +315,18 @@ export default async function AdminPage({
                   ) : (
                     <form action={replyTicketAction} className="mt-3 flex flex-col gap-2 sm:flex-row">
                       <input type="hidden" name="ticketId" value={t.id} />
-                      <input
+                      <input aria-label="Balasan"
                         name="reply"
                         required
                         minLength={3}
                         placeholder="Tulis balasan…"
                         className="flex-1 rounded-xl border-[3px] border-black bg-white px-3 py-2 font-body text-xs font-medium text-black"
                       />
-                      <button
-                        type="submit"
+                      <SubmitButton
                         className="bruta-press cursor-pointer rounded-xl border-[3px] border-black bg-sun px-4 py-2 font-display text-xs font-bold uppercase text-black shadow-bruta-sm"
                       >
                         Balas
-                      </button>
+                      </SubmitButton>
                     </form>
                   )}
                 </BrutaCard>

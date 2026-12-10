@@ -1,7 +1,7 @@
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import Link from "next/link";
 import { BrutaLink, BrutaCard, Sticker, Tag } from "@/components/ui/bruta";
-import { gameColor, statusBadge } from "@/lib/data";
+import { gameColor, statusBadge, statusLabel } from "@/lib/data";
 import { rupiah } from "@/lib/format";
 import { tanggal } from "@/lib/format";
 import { db } from "@/lib/db";
@@ -190,7 +190,7 @@ async function TournamentGrid() {
             </div>
             <div className="space-y-3 p-4">
               <div className="flex items-center justify-between">
-                <Tag color={statusBadge(t.status)}>{t.status}</Tag>
+                <Tag color={statusBadge(t.status)}>{statusLabel(t.status)}</Tag>
                 <span className="font-body text-xs font-bold text-mutedcream">{t._count.registrations}/{t.maxTeams} tim</span>
               </div>
               <p className="font-display text-xl font-black text-sun">{rupiah(t.prizePool)}</p>

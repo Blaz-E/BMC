@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/data";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { db } from "@/lib/db";
@@ -48,7 +49,7 @@ export default async function SponsorsPage() {
               <BrutaCard key={p.id} className="p-5">
                 <div className="flex flex-wrap gap-2">
                   <Tag color="#FF6B1A">{p.tournament.game}</Tag>
-                  <Tag color="#F8F4E8">{p.status}</Tag>
+                  <Tag color="#F8F4E8">{statusLabel(p.status)}</Tag>
                 </div>
                 <p className="mt-3 font-display text-lg font-black">{p.title}</p>
                 <p className="mt-1 font-body text-xs text-mutedcream">

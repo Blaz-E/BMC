@@ -4,7 +4,7 @@ import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { BracketBoard } from "@/components/tournament/BracketBoard";
 import { StandingsTable } from "@/components/tournament/StandingsTable";
-import { gameColor, statusBadge } from "@/lib/data";
+import { gameColor, statusBadge, statusLabel } from "@/lib/data";
 import { rupiah, tanggal } from "@/lib/format";
 import { db } from "@/lib/db";
 import { demoTournamentDetail, withDemo } from "@/lib/demo";
@@ -72,7 +72,7 @@ export default async function Detail({
       <Navbar />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <div className="flex flex-wrap items-center gap-2">
-          <Tag color={statusBadge(t.status)}>{t.status}</Tag>
+          <Tag color={statusBadge(t.status)}>{statusLabel(t.status)}</Tag>
           <Tag color={gameColor(t.game)}>{t.game}</Tag>
           {stages.length > 0 && <Tag color="#B5E048">{stages.length} tahap</Tag>}
         </div>
@@ -81,7 +81,7 @@ export default async function Detail({
 
         <div className="mt-6 grid gap-4 sm:grid-cols-4">
           {[
-            { l: "TIM PAID", v: `${paidTeams.length}/${t.maxTeams}` },
+            { l: "TIM LUNAS", v: `${paidTeams.length}/${t.maxTeams}` },
             { l: "PRIZE", v: rupiah(t.prizePool) },
             { l: "TIKET", v: rupiah(t.entryFee) },
             { l: "MULAI", v: tanggal(t.startDate) },
@@ -103,7 +103,7 @@ export default async function Detail({
                   activeStage?.id === stage.id ? "bg-sun text-black shadow-bruta" : "bg-elevated text-cream"
                 }`}
               >
-                Tahap {stage.order}: {stage.name} · {stage.status}
+                Tahap {stage.order}: {stage.name} · {statusLabel(stage.status)}
               </Link>
             ))}
           </div>
@@ -148,7 +148,7 @@ export default async function Detail({
                     {activeMatches.map((match) => (
                       <div key={match.id} className="rounded-2xl border-[3px] border-black bg-cream p-3 text-black shadow-bruta">
                         <p className="font-display text-[10px] font-black uppercase text-black/60">
-                          Ronde {match.round} · {match.status}
+                          Ronde {match.round} · {statusLabel(match.status)}
                         </p>
                         <div className="mt-1 flex items-center justify-between font-body text-sm font-bold">
                           <span>{nameOf(match.teamAId)}</span>
@@ -177,7 +177,7 @@ export default async function Detail({
               {paidTeams.map((reg) => (
                 <div key={reg.id} className="flex items-center justify-between rounded-xl border-2 border-black bg-elevated px-3 py-2">
                   <span className="font-body text-sm font-bold">#{reg.seed ?? "-"} {reg.teamName}</span>
-                  <Tag color="#22C55E">PAID</Tag>
+                  <Tag color="#22C55E">Lunas</Tag>
                 </div>
               ))}
             </div>

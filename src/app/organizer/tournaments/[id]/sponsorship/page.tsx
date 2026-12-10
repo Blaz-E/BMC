@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { notFound } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaTitle } from "@/components/ui/bruta";
@@ -52,25 +53,25 @@ export default async function SponsorshipPage({
               <input type="hidden" name="tournamentId" value={t.id} />
               <div>
                 <label className="font-display text-[11px] font-bold">JUDUL PROPOSAL</label>
-                <input name="title" required minLength={4} defaultValue={`${t.title} x Kopi Kos`} className={input} />
+                <input aria-label="JUDUL PROPOSAL" name="title" required minLength={4} defaultValue={`${t.title} x Kopi Kos`} className={input} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-display text-[11px] font-bold">TARGET DANA (RP)</label>
-                  <input name="targetAmount" type="number" min={100000} defaultValue={3000000} required className={input} />
+                  <input aria-label="TARGET DANA (RP)" name="targetAmount" type="number" min={100000} defaultValue={3000000} required className={input} />
                 </div>
                 <div>
                   <label className="font-display text-[11px] font-bold">EST. PENONTON</label>
-                  <input name="expectedReach" type="number" min={50} defaultValue={2000} required className={input} />
+                  <input aria-label="EST. PENONTON" name="expectedReach" type="number" min={50} defaultValue={2000} required className={input} />
                 </div>
               </div>
               <div>
                 <label className="font-display text-[11px] font-bold">KONTAK PANITIA</label>
-                <input name="contact" required minLength={4} defaultValue="panitia@kampus.id" className={input} />
+                <input aria-label="KONTAK PANITIA" name="contact" required minLength={4} defaultValue="panitia@kampus.id" className={input} />
               </div>
-              <button type="submit" className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-sun px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta">
+              <SubmitButton className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-sun px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta">
                 Simpan ke Directory →
-              </button>
+              </SubmitButton>
             </form>
           </BrutaCard>
 

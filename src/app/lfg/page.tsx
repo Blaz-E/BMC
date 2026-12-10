@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { db } from "@/lib/db";
@@ -30,6 +31,9 @@ export default async function LfgPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#22D3EE">Papan LFG</BrutaTitle>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {posts.length === 0 && (
+            <p className="font-body text-sm text-mutedcream sm:col-span-full">Belum ada postingan LFG.</p>
+          )}
           {posts.map((p, i) => (
             <BrutaCard key={p.id} className="p-5">
               <div className="flex items-center gap-3">
@@ -55,8 +59,8 @@ export default async function LfgPage() {
               {p.status === "OPEN" ? (
                 <form action={lfgInviteAction} className="mt-3 flex gap-2">
                   <input type="hidden" name="postId" value={p.id} />
-                  <input name="message" required minLength={4} placeholder="Gas push rank bareng…" className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
-                  <button type="submit" className="cursor-pointer rounded-lg border-2 border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black text-black">AJAK</button>
+                  <input aria-label="Pesan" name="message" required minLength={4} placeholder="Gas push rank bareng…" className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
+                  <SubmitButton className="cursor-pointer rounded-lg border-2 border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black text-black">AJAK</SubmitButton>
                 </form>
               ) : (
                 <p className="mt-3 inline-block rounded-md border-2 border-black bg-poplime px-2 font-display text-[11px] font-black text-black">TIM TERBENTUK ✓</p>

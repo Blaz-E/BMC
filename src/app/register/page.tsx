@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
@@ -65,7 +66,7 @@ export default async function RegisterPage({
                 <form action={registerAccountAction} className="space-y-3">
                   <div>
                     <label className="font-display text-[11px] font-bold">NAMA</label>
-                    <input
+                    <input aria-label="NAMA"
                       name="name"
                       type="text"
                       required
@@ -76,7 +77,7 @@ export default async function RegisterPage({
                   </div>
                   <div>
                     <label className="font-display text-[11px] font-bold">EMAIL</label>
-                    <input
+                    <input aria-label="EMAIL"
                       name="email"
                       type="email"
                       required
@@ -135,12 +136,11 @@ export default async function RegisterPage({
                       className={input}
                     />
                   </div>
-                  <button
-                    type="submit"
+                  <SubmitButton
                     className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-arena px-5 py-3 font-display text-sm font-bold uppercase tracking-wide text-white shadow-bruta"
                   >
                     Daftar →
-                  </button>
+                  </SubmitButton>
                 </form>
               </BrutaCard>
             )}

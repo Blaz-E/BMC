@@ -4,7 +4,7 @@ import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { db } from "@/lib/db";
 import { demoTournaments, withDemo } from "@/lib/demo";
 import { rupiah, tanggal } from "@/lib/format";
-import { statusBadge, gameColor } from "@/lib/data";
+import { statusBadge, gameColor, statusLabel } from "@/lib/data";
 import { requireRole } from "@/lib/session";
 
 export default async function OrganizerHome() {
@@ -47,7 +47,7 @@ export default async function OrganizerHome() {
                 {s.l}
               </p>
               <p
-                className="mt-1 font-display text-2xl font-black"
+                className="mt-1 font-display text-xl font-black lg:text-2xl"
                 style={{ color: s.c }}
               >
                 {s.v}
@@ -57,6 +57,9 @@ export default async function OrganizerHome() {
         </div>
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          {tournaments.length === 0 && (
+            <p className="font-body text-sm text-mutedcream sm:col-span-full">Belum ada turnamen. Mulai dari tombol Buat Turnamen.</p>
+          )}
           {tournaments.map((t) => (
             <article
               key={t.id}
@@ -76,7 +79,7 @@ export default async function OrganizerHome() {
               <div className="flex items-center justify-between p-4">
                 <div className="flex items-center gap-2">
                   <Tag color={statusBadge(t.status)}>
-                    {t.status}
+                    {statusLabel(t.status)}
                   </Tag>
                   <span className="font-body text-xs text-mutedcream">
                     {t._count.registrations}/{t.maxTeams} tim

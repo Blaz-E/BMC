@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
@@ -7,7 +8,7 @@ import { StandingsTable } from "@/components/tournament/StandingsTable";
 import { db } from "@/lib/db";
 import { demoTournamentDetail, withDemo } from "@/lib/demo";
 import { rupiah, tanggal } from "@/lib/format";
-import { statusBadge, gameColor } from "@/lib/data";
+import { statusBadge, gameColor, statusLabel } from "@/lib/data";
 import { RULESET_LIST, STAGE_FORMATS, rulesetByKey } from "@/lib/rulesets";
 import { computeStageView } from "@/lib/stage-view";
 import {
@@ -75,6 +76,8 @@ export default async function ManagePage({
       })
     : null;
 
+  const hasResults = activeMatches.some((m) => !m.isBye && m.status === "DONE");
+
   const auditLogs = activeMatches
     .flatMap((m) => (m.resultLogs ?? []).map((log) => ({ ...log, match: m })))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
@@ -85,12 +88,12 @@ export default async function ManagePage({
       <Navbar active="Panitia" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <div className="flex flex-wrap items-center gap-2">
-          <Tag color={statusBadge(t.status)}>{t.status}</Tag>
+          <Tag color={statusBadge(t.status)}>{statusLabel(t.status)}</Tag>
           <Tag color={gameColor(t.game)}>{t.game}</Tag>
         </div>
         <BrutaTitle color="#8B5CF6">{t.title}</BrutaTitle>
         <p className="mt-2 font-body text-sm text-mutedcream">
-          {paidCount}/{t.maxTeams} tim PAID (dari {t.registrations.length} pendaftar) · Prize {rupiah(t.prizePool)} · Mulai {tanggal(t.startDate)}
+          {paidCount}/{t.maxTeams} tim lunas (dari {t.registrations.length} pendaftar) · Prize {rupiah(t.prizePool)} · Mulai {tanggal(t.startDate)}
         </p>
 
         {warning && (
@@ -130,20 +133,20 @@ export default async function ManagePage({
               {t.registrations.map((r, i) => (
                 <div key={r.id} className="flex items-center justify-between rounded-xl border-2 border-black bg-elevated px-3 py-2">
                   <span className="font-body text-sm font-bold">#{i + 1} {r.teamName}</span>
-                  <Tag color={r.paymentStatus === "PAID" ? "#22C55E" : "#F59E0B"}>{r.paymentStatus}</Tag>
+                  <Tag color={r.paymentStatus === "PAID" ? "#22C55E" : "#F59E0B"}>{statusLabel(r.paymentStatus)}</Tag>
                 </div>
               ))}
             </div>
           )}
           <p className="mt-3 font-body text-xs text-mutedcream">
-            Hanya tim berstatus PAID yang masuk klasemen dan bagan. Tim PENDING otomatis tersaring.
+            Hanya tim yang sudah lunas yang masuk klasemen dan bagan.
           </p>
           {stages.length === 0 && (
             <form action={generateLegacyBracketAction}>
               <input type="hidden" name="tournamentId" value={t.id} />
-              <button type="submit" className="bruta-press mt-4 w-full cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta">
-                ⚡ Generate Bagan ({paidCount} tim PAID)
-              </button>
+              <SubmitButton className="bruta-press mt-4 w-full cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta">
+                ⚡ Buat Bagan ({paidCount} tim lunas)
+              </SubmitButton>
             </form>
           )}
         </BrutaCard>
@@ -156,28 +159,41 @@ export default async function ManagePage({
                 <div>
                   <p className="font-display text-lg font-black">TAHAP {activeStage.order} · {activeStage.name}</p>
                   <p className="font-body text-xs text-mutedcream">
-                    {activeStage.format.replace("_", " ")} · preset {rulesetByKey(activeStage.rulesetKey).label} · {activeStage.advanceCount} tim lolos · {activeStage.status}
+                    {STAGE_FORMATS.find((f) => f.value === activeStage.format)?.label ?? activeStage.format} · preset {rulesetByKey(activeStage.rulesetKey).label} · {activeStage.advanceCount} tim lolos · {statusLabel(activeStage.status)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <form action={generateScheduleAction}>
                     <input type="hidden" name="tournamentId" value={t.id} />
                     <input type="hidden" name="stageId" value={activeStage.id} />
-                    <button type="submit" className="cursor-pointer rounded-xl border-[3px] border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black uppercase text-black">
-                      Generate Jadwal
-                    </button>
+                    <SubmitButton
+                      disabled={hasResults}
+                      confirm={activeMatches.length > 0 ? "Susun ulang jadwal tahap ini? Jadwal yang ada akan diganti." : undefined}
+                      className="min-h-11 cursor-pointer rounded-xl border-[3px] border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black uppercase text-black"
+                    >
+                      {activeMatches.length > 0 ? "Susun Ulang Jadwal" : "Buat Jadwal"}
+                    </SubmitButton>
                   </form>
                   {activeStage.status !== "COMPLETED" && (
                     <form action={advanceStageAction}>
                       <input type="hidden" name="tournamentId" value={t.id} />
                       <input type="hidden" name="stageId" value={activeStage.id} />
-                      <button type="submit" className="cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-3 py-2 font-display text-[11px] font-black uppercase text-black">
+                      <SubmitButton
+                        confirm="Kunci tahap ini dan loloskan tim ke tahap berikutnya? Pastikan semua skor sudah benar."
+                        className="min-h-11 cursor-pointer rounded-xl border-[3px] border-black bg-poplime px-3 py-2 font-display text-[11px] font-black uppercase text-black"
+                      >
                         Lanjut ke Tahap Berikutnya →
-                      </button>
+                      </SubmitButton>
                     </form>
                   )}
                 </div>
               </div>
+
+              {hasResults && (
+                <p className="mt-2 font-body text-xs text-mutedcream">
+                  Susun ulang jadwal dikunci karena sudah ada skor di tahap ini.
+                </p>
+              )}
 
               {view.standings.needsLot && (
                 <p className="mt-3 rounded-xl border-2 border-black bg-pending px-3 py-2 font-body text-xs font-bold text-black">
@@ -207,13 +223,13 @@ export default async function ManagePage({
                   {view.isKnockout ? "BAGAN" : "JADWAL & SKOR"}
                 </p>
                 {view.isKnockout ? (
-                  <BracketBoard matches={activeMatches} nameOf={nameOf} renderSlot={(match) => <ScoreForm match={match} tournamentId={t.id} />} />
+                  <BracketBoard matches={activeMatches} nameOf={nameOf} renderSlot={(match) => <ScoreForm match={match} tournamentId={t.id} teams={[nameOf(match.teamAId), nameOf(match.teamBId)]} />} />
                 ) : (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {activeMatches.map((match) => (
                       <div key={match.id} className="rounded-2xl border-[3px] border-black bg-cream p-3 text-black shadow-bruta">
                         <p className="font-display text-[10px] font-black uppercase text-black/60">
-                          Ronde {match.round} · {match.status}
+                          Ronde {match.round} · {statusLabel(match.status)}
                         </p>
                         <div className="mt-1 flex items-center justify-between font-body text-sm font-bold">
                           <span>{nameOf(match.teamAId)}</span>
@@ -223,7 +239,7 @@ export default async function ManagePage({
                           <span>{nameOf(match.teamBId)}</span>
                           <span className="font-display">{match.scoreB ?? "–"}</span>
                         </div>
-                        <ScoreForm match={match} tournamentId={t.id} />
+                        <ScoreForm match={match} tournamentId={t.id} teams={[nameOf(match.teamAId), nameOf(match.teamBId)]} />
                       </div>
                     ))}
                   </div>
@@ -232,7 +248,7 @@ export default async function ManagePage({
             ) : (
               <BrutaCard className="p-5">
                 <p className="font-body text-sm text-mutedcream">
-                  Belum ada jadwal pada tahap ini. Klik <b>Generate Jadwal</b> untuk membuat pertandingan dari peserta PAID.
+                  Belum ada jadwal pada tahap ini. Klik <b>Buat Jadwal</b> untuk membuat pertandingan dari peserta yang sudah lunas.
                 </p>
               </BrutaCard>
             )}
@@ -269,11 +285,11 @@ export default async function ManagePage({
             <input type="hidden" name="tournamentId" value={t.id} />
             <div>
               <label className="font-display text-[10px] font-bold uppercase">Nama Tahap</label>
-              <input name="name" required minLength={3} defaultValue="Fase Grup" className={input} />
+              <input aria-label="Nama Tahap" name="name" required minLength={3} defaultValue="Fase Grup" className={input} />
             </div>
             <div>
               <label className="font-display text-[10px] font-bold uppercase">Format</label>
-              <select name="format" defaultValue="GROUP" className={input}>
+              <select aria-label="Format" name="format" defaultValue="GROUP" className={input}>
                 {STAGE_FORMATS.map((format) => (
                   <option key={format.value} value={format.value}>{format.label}</option>
                 ))}
@@ -281,7 +297,7 @@ export default async function ManagePage({
             </div>
             <div>
               <label className="font-display text-[10px] font-bold uppercase">Preset Gim</label>
-              <select name="rulesetKey" defaultValue={rulesetByKey("MLBB").key} className={input}>
+              <select aria-label="Preset Gim" name="rulesetKey" defaultValue={rulesetByKey("MLBB").key} className={input}>
                 {RULESET_LIST.map((ruleset) => (
                   <option key={ruleset.key} value={ruleset.key}>{ruleset.label}</option>
                 ))}
@@ -290,20 +306,20 @@ export default async function ManagePage({
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="font-display text-[10px] font-bold uppercase">Lolos</label>
-                <input name="advanceCount" type="number" min={0} max={64} defaultValue={4} className={input} />
+                <input aria-label="Lolos" name="advanceCount" type="number" min={0} max={64} defaultValue={4} className={input} />
               </div>
               <div>
                 <label className="font-display text-[10px] font-bold uppercase">Grup</label>
-                <input name="groupCount" type="number" min={1} max={8} defaultValue={2} className={input} />
+                <input aria-label="Grup" name="groupCount" type="number" min={1} max={8} defaultValue={2} className={input} />
               </div>
               <div>
                 <label className="font-display text-[10px] font-bold uppercase">Ronde Swiss</label>
-                <input name="swissRounds" type="number" min={1} max={10} defaultValue={3} className={input} />
+                <input aria-label="Ronde Swiss" name="swissRounds" type="number" min={1} max={10} defaultValue={3} className={input} />
               </div>
             </div>
-            <button type="submit" className="bruta-press cursor-pointer rounded-xl border-[3px] border-black bg-sun px-4 py-3 font-display text-xs font-black uppercase text-black shadow-bruta sm:col-span-2">
+            <SubmitButton className="bruta-press cursor-pointer rounded-xl border-[3px] border-black bg-sun px-4 py-3 font-display text-xs font-black uppercase text-black shadow-bruta sm:col-span-2">
               Buat Tahap + Generate Jadwal →
-            </button>
+            </SubmitButton>
           </form>
         </BrutaCard>
 
@@ -320,26 +336,28 @@ export default async function ManagePage({
 function ScoreForm({
   match,
   tournamentId,
+  teams: [teamA, teamB],
 }: {
   match: { id: string; scoreA: number | null; scoreB: number | null; status: string };
   tournamentId: string;
+  teams: [string, string];
 }) {
   return (
     <details className="mt-2">
-      <summary className="cursor-pointer font-display text-[10px] font-black uppercase">
+      <summary className="cursor-pointer py-2 font-display text-[10px] font-black uppercase">
         {match.status === "DONE" ? "Koreksi skor" : "Input skor"}
       </summary>
       <form action={submitOrCorrectMatchScore} className="mt-2 space-y-1">
         <input type="hidden" name="matchId" value={match.id} />
         <input type="hidden" name="tournamentId" value={tournamentId} />
-        <div className="flex gap-1">
-          <input name="scoreA" inputMode="numeric" required defaultValue={match.scoreA ?? ""} className="w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold text-black" />
-          <input name="scoreB" inputMode="numeric" required defaultValue={match.scoreB ?? ""} className="w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold text-black" />
-          <input name="reason" placeholder="Alasan koreksi…" className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-1 font-body text-[11px] font-bold text-black" />
+        <div className="flex flex-wrap gap-2">
+          <input aria-label={`Skor ${teamA}`} name="scoreA" inputMode="numeric" required defaultValue={match.scoreA ?? ""} className="min-h-11 w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold text-black" />
+          <input aria-label={`Skor ${teamB}`} name="scoreB" inputMode="numeric" required defaultValue={match.scoreB ?? ""} className="min-h-11 w-14 rounded-lg border-2 border-black bg-white px-2 py-1 font-display text-sm font-bold text-black" />
+          <input name="reason" aria-label="Alasan (opsional)" placeholder="Alasan (opsional)" className="min-h-11 min-w-[8rem] flex-1 rounded-lg border-2 border-black bg-white px-2 py-1 font-body text-[11px] font-bold text-black" />
         </div>
-        <button type="submit" className="w-full cursor-pointer rounded-lg border-2 border-black bg-sun px-2 py-1 font-display text-[11px] font-black text-black">
+        <SubmitButton className="min-h-11 w-full cursor-pointer rounded-lg border-2 border-black bg-sun px-2 py-1 font-display text-[11px] font-black text-black">
           Simpan skor
-        </button>
+        </SubmitButton>
       </form>
     </details>
   );

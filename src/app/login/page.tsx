@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
@@ -56,7 +57,7 @@ export default async function LoginPage({
                   <input type="hidden" name="next" value={safeNext} />
                   <div>
                     <label className="font-display text-[11px] font-bold">EMAIL</label>
-                    <input
+                    <input aria-label="EMAIL"
                       name="email"
                       type="email"
                       required
@@ -67,12 +68,11 @@ export default async function LoginPage({
                   <p className="font-body text-xs text-mutedcream">
                     Tanpa password — cukup email akun terdaftar untuk masuk.
                   </p>
-                  <button
-                    type="submit"
+                  <SubmitButton
                     className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-arena px-5 py-3 font-display text-sm font-bold uppercase tracking-wide text-white shadow-bruta"
                   >
                     Masuk →
-                  </button>
+                  </SubmitButton>
                 </form>
               </BrutaCard>
 
