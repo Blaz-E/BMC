@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { db } from "@/lib/db";
@@ -121,15 +122,15 @@ export default async function SponsorHome({
         <BrutaCard className="mt-6 p-5">
           <p className="font-display text-sm font-black">BOOKING SLOT IKLAN STREAM UMKM</p>
           <form action={bookAdAction} className="mt-3 grid gap-2 sm:grid-cols-4">
-            <select name="slotId" className="rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" defaultValue="">
+            <select aria-label="Slot iklan" name="slotId" className="rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" defaultValue="">
               <option value="" disabled>Pilih slot…</option>
               {adSlots.filter((s) => s.bookings.length === 0).map((s) => (
                 <option key={s.id} value={s.id}>{s.tournament.title} · {s.placement.replace("_", " ")} · {rupiah(s.price)}</option>
               ))}
             </select>
-            <input name="brandName" required minLength={3} placeholder="Brand…" className="rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
-            <input name="bannerText" required minLength={4} placeholder="Teks banner…" className="rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
-            <button type="submit" className="cursor-pointer rounded-lg border-2 border-black bg-sun px-3 py-2 font-display text-[11px] font-black text-black">BOOKING</button>
+            <input aria-label="Nama brand" name="brandName" required minLength={3} placeholder="Brand…" className="rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
+            <input aria-label="Teks banner" name="bannerText" required minLength={4} placeholder="Teks banner…" className="rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
+            <SubmitButton className="cursor-pointer rounded-lg border-2 border-black bg-sun px-3 py-2 font-display text-[11px] font-black text-black">BOOKING</SubmitButton>
           </form>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {adSlots.map((s) => (
@@ -143,7 +144,7 @@ export default async function SponsorHome({
           </div>
         </BrutaCard>
       </main>
-      {invoiceDetail && !invoiceDetail.paid && <PaymentGatewayModal invoice={invoiceDetail} />}
+      {invoiceDetail && <PaymentGatewayModal invoice={invoiceDetail} />}
       <Footer />
     </div>
   );

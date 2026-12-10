@@ -1,3 +1,5 @@
+import { statusLabel } from "@/lib/data";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { notFound, redirect } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
@@ -58,7 +60,7 @@ export default async function ProposalDetail({
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <div className="flex flex-wrap gap-2">
           <Tag color="#FF6B1A">{p.tournament.game}</Tag>
-          <Tag color="#F8F4E8">{p.status}</Tag>
+          <Tag color="#F8F4E8">{statusLabel(p.status)}</Tag>
         </div>
         <BrutaTitle color="#FF6B1A">{p.title}</BrutaTitle>
         <p className="mt-2 font-body text-sm text-mutedcream">
@@ -92,10 +94,10 @@ export default async function ProposalDetail({
               {canFund ? (
               <form action={fundProposalAction} className="mt-4 space-y-2">
                 <input type="hidden" name="proposalId" value={p.id} />
-                <input name="amount" type="number" min={50000} defaultValue={1000000} required className={input} />
-                <button type="submit" className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-poporange px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta">
+                <input aria-label="Nominal pendanaan (Rp)" name="amount" type="number" min={50000} defaultValue={1000000} required className={input} />
+                <SubmitButton className="bruta-press w-full cursor-pointer rounded-xl border-[3px] border-black bg-poporange px-5 py-3 font-display text-sm font-bold uppercase text-black shadow-bruta">
                   Danai Acara →
-                </button>
+                </SubmitButton>
               </form>
               ) : (
                 <p className="mt-4 rounded-xl border-2 border-black bg-elevated px-3 py-2 font-body text-xs text-cream">
@@ -108,7 +110,7 @@ export default async function ProposalDetail({
                 {p.deals.slice(0, 3).map((d) => (
                   <div key={d.id} className="flex justify-between rounded-lg border-2 border-black bg-white px-2 py-1 font-body text-xs font-bold">
                     <span>{d.sponsor.name}</span>
-                    <span>{rupiah(d.amount)} · {d.status}</span>
+                    <span>{rupiah(d.amount)} · {statusLabel(d.status)}</span>
                   </div>
                 ))}
               </div>
@@ -118,7 +120,7 @@ export default async function ProposalDetail({
 
         <BrutaLink href="/sponsors" variant="dark" className="mt-6 !py-2 !text-xs">← Kembali ke Directory</BrutaLink>
       </main>
-      {invoiceDetail && !invoiceDetail.paid && <PaymentGatewayModal invoice={invoiceDetail} />}
+      {invoiceDetail && <PaymentGatewayModal invoice={invoiceDetail} />}
       <Footer />
     </div>
   );

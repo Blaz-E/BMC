@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { confirmPaymentAction } from "@/lib/actions";
 import { rupiah } from "@/lib/format";
@@ -16,15 +16,6 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
   const [open, setOpen] = useState(true);
   const [tab, setTab] = useState<Tab>("QRIS");
   const [stage, setStage] = useState<"PILIH" | "PROSES" | "SUKSES">("PILIH");
-  const [status, setStatus] = useState("Menghubungkan ke gerbang pembayaran…");
-  const [seconds, setSeconds] = useState(14 * 60 + 59);
-
-  useEffect(() => {
-    if (stage !== "PILIH" || tab !== "QRIS") return;
-    const timer = setInterval(() => setSeconds((s) => (s > 0 ? s - 1 : 0)), 1000);
-    return () => clearInterval(timer);
-  }, [stage, tab]);
-
   const close = () => {
     setOpen(false);
     router.replace(pathname);
@@ -34,39 +25,40 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
   const pay = async (via: Tab) => {
     setTab(via);
     setStage("PROSES");
-    const steps =
-      via === "QRIS"
-        ? ["Memverifikasi transaksi QRIS…"]
-        : [`Menghubungkan ke gerbang pembayaran ${via === "BANK" ? "bank" : "e-wallet"}…`, "Mengonfirmasi pembayaran…"];
-    for (const [index, text] of steps.entries()) {
-      setStatus(text);
-      await new Promise((r) => setTimeout(r, via === "QRIS" ? 1200 : 750));
-      void index;
-    }
+    await new Promise((r) => setTimeout(r, 1200));
     await confirmPaymentAction(invoice.kind, invoice.id);
     setStage("SUKSES");
   };
 
-  if (!open) return null;
+  // Cek "paid" di sini, bukan di halaman, supaya layar sukses tidak hilang saat halaman dirender ulang.
+  if (!open || (invoice.paid && stage === "PILIH")) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4">
-      <BrutaCard className="w-full max-w-md bg-cream p-0 text-black">
+    <div className="fixed inset-0 z-50 flex overflow-y-auto bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="judul-simulasi">
+      <BrutaCard className="m-auto w-full max-w-md bg-cream p-0 text-black">
         <div className="flex items-center justify-between border-b-[3px] border-black bg-sun px-4 py-3">
-          <p className="font-display text-xs font-black uppercase tracking-wide">Pembayaran NGE-SPORT</p>
-          <button onClick={close} aria-label="Tutup" className="cursor-pointer font-display text-sm font-black">✕</button>
+          <p id="judul-simulasi" className="font-display text-xs font-black uppercase tracking-wide">Simulasi Pembayaran</p>
+          <button onClick={close} aria-label="Tutup" className="-m-2 h-11 w-11 shrink-0 cursor-pointer font-display text-sm font-black">✕</button>
+        </div>
+
+        <div role="note" className="border-b-[3px] border-black bg-livered px-4 py-3 text-black">
+          <p className="font-display text-[11px] font-black uppercase tracking-widest">Mode simulasi pembayaran</p>
+          <p className="mt-1 font-body text-xs font-bold">
+            Ini merupakan simulasi pembayaran. Jangan melakukan pemindaian atau transfer uang.
+          </p>
         </div>
 
         {stage === "SUKSES" ? (
           <div className="p-5">
-            <p className="font-display text-lg font-black text-win">PEMBAYARAN BERHASIL ✓</p>
+            <p className="font-display text-lg font-black text-win">SIMULASI BERHASIL ✓</p>
             <p className="mt-1 font-body text-sm font-bold">{invoice.title}</p>
             <div className="mt-4 space-y-1 rounded-xl border-2 border-black bg-white p-3 font-body text-xs font-bold">
-              <p>No. Invoice: <b>{invoice.ref}</b></p>
+              <p>No. Referensi (simulasi): <b>{invoice.ref}</b></p>
               <p>Tanggal: {new Date().toLocaleString("id-ID")}</p>
               <p>Metode: {tab === "QRIS" ? "QRIS" : tab === "BANK" ? "Transfer Bank" : "E-Wallet"}</p>
               <p>Total: {rupiah(invoice.total)}</p>
-              <p className="text-win">Status: LUNAS</p>
+              <p className="text-win">Status: LUNAS (SIMULASI)</p>
+              <p>Tidak ada uang yang berpindah.</p>
             </div>
             <button onClick={close} className="mt-5 w-full cursor-pointer rounded-xl border-[3px] border-black bg-arena px-4 py-3 font-display text-xs font-black uppercase text-white shadow-bruta">
               Selesai
@@ -75,7 +67,7 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
         ) : stage === "PROSES" ? (
           <div className="flex flex-col items-center gap-3 p-10">
             <span className="h-10 w-10 animate-spin rounded-full border-4 border-black border-t-transparent" />
-            <p className="font-body text-sm font-bold">{status}</p>
+            <p role="status" className="font-body text-sm font-bold">Menjalankan simulasi…</p>
           </div>
         ) : (
           <div className="p-5">
@@ -111,25 +103,25 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
 
             {tab === "QRIS" && (
               <div className="mt-4 text-center">
-                <p className="font-display text-[11px] font-black uppercase">Scan QRIS · Merchant NGE-SPORT</p>
+                <p className="font-display text-[11px] font-black uppercase">Contoh tampilan QRIS</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/QRISIBNU.jpeg"
-                  alt="QRIS NGE-SPORT"
+                  src="/qris-simulasi.svg"
+                  alt="Gambar contoh bertuliskan SIMULASI, bukan QRIS dan tidak bisa dibayar"
                   className="mx-auto mt-2 h-56 w-56 rounded-lg border-4 border-black bg-white object-contain p-1"
                 />
                 <p className="mt-2 font-display text-sm font-black">
-                  {rupiah(invoice.total)} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+                  {rupiah(invoice.total)}
                 </p>
                 <button onClick={() => pay("QRIS")} className="mt-3 w-full cursor-pointer rounded-xl border-[3px] border-black bg-sun px-4 py-3 font-display text-xs font-black uppercase shadow-bruta">
-                  Konfirmasi Sudah Bayar
+                  Simulasikan Pembayaran
                 </button>
               </div>
             )}
 
             {tab === "BANK" && (
               <div className="mt-4 space-y-2">
-                <p className="font-body text-xs font-bold">Pilih bank (Virtual Account):</p>
+                <p className="font-body text-xs font-bold">Contoh pilihan bank (tanpa nomor rekening):</p>
                 {BANKS.map((bank) => (
                   <button
                     key={bank}
@@ -137,7 +129,7 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
                     className="flex w-full cursor-pointer items-center justify-between rounded-xl border-2 border-black bg-white px-3 py-2 font-display text-xs font-black uppercase hover:bg-sun"
                   >
                     <span>{bank}</span>
-                    <span>Bayar →</span>
+                    <span>Simulasikan →</span>
                   </button>
                 ))}
               </div>
@@ -145,7 +137,7 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
 
             {tab === "EWALLET" && (
               <div className="mt-4 space-y-2">
-                <p className="font-body text-xs font-bold">Pilih e-wallet:</p>
+                <p className="font-body text-xs font-bold">Contoh pilihan e-wallet:</p>
                 {EWALLETS.map((wallet) => (
                   <button
                     key={wallet}
@@ -153,7 +145,7 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
                     className="flex w-full cursor-pointer items-center justify-between rounded-xl border-2 border-black bg-white px-3 py-2 font-display text-xs font-black uppercase hover:bg-sun"
                   >
                     <span>{wallet}</span>
-                    <span>Bayar →</span>
+                    <span>Simulasikan →</span>
                   </button>
                 ))}
               </div>
