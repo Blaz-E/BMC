@@ -1,5 +1,9 @@
 # ARSITEKTUR & SPEC MOCK-UP — Platform Manajemen Turnamen E-Sports + Sponsor Matchmaking
 
+> **Dokumen lama, bukan acuan.** Aturan bisnis dan tarif mengikuti Proposal PKM-K NGE-SPORT
+> Revisi 6. Tarif, convenience fee, biaya per tim, dan diskon loyalitas yang disebut di bawah
+> sudah tidak berlaku; tarif yang berlaku ada di `README.md` dan `src/lib/constants.ts`.
+
 > Dokumen ini dipakai sebagai **referensi utama untuk AI coding agent (opencode)**.
 > Sumber: Business Model Canvas Kelompok 14 (Ide 2). Tujuan: **mock-up fungsional**, bukan produk production-ready.
 > Nama kerja produk: **ARENA** (ganti bebas).
