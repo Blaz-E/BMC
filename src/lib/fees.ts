@@ -1,23 +1,15 @@
 import { FEES } from "./constants";
 
-export function calcSaasFee(maxTeams: number, eventsHeldBefore: number) {
-  const extra = maxTeams > 16 ? (maxTeams - 16) * FEES.SAAS_PER_TEAM_OVER_16 : 0;
-  const gross = FEES.SAAS_BASE + extra;
-  const discount =
-    eventsHeldBefore >= FEES.LOYALTY_THRESHOLD
-      ? Math.round(gross * FEES.LOYALTY_DISCOUNT)
-      : 0;
-  return { gross, discount, net: gross - discount };
+export type PackageTier = keyof typeof FEES.PACKAGES;
+
+/** Biaya paket panitia untuk satu turnamen. */
+export function calcSaasFee(tier: PackageTier): number {
+  return FEES.PACKAGES[tier].price;
 }
 
 export function calcSponsorDeal(amount: number) {
   const platformFee = Math.round(amount * FEES.SUCCESS_RATE);
   return { platformFee, netToOrganizer: amount - platformFee };
-}
-
-export function calcTicket(entryFee: number, isSolo: boolean) {
-  const convenienceFee = isSolo ? FEES.CONVENIENCE_FLAT : 0;
-  return { entryFee, convenienceFee, total: entryFee + convenienceFee };
 }
 
 /** Nomor referensi invoice resmi: INV/NSP/2026/XXXXXX */

@@ -1,10 +1,10 @@
 export const FEES = {
-  SAAS_BASE: 180_000,
-  SAAS_PER_TEAM_OVER_16: 5_000,
+  // Tarif sesuai Proposal PKM-K NGE-SPORT Revisi 6, per turnamen.
+  PACKAGES: {
+    BASIC: { label: "Basic", price: 150_000 },
+    PLUS: { label: "Plus", price: 300_000 },
+  },
   SUCCESS_RATE: 0.1,
-  CONVENIENCE_FLAT: 5_000,
-  LOYALTY_THRESHOLD: 3,
-  LOYALTY_DISCOUNT: 0.1,
 } as const;
 
 export const GAMES = [

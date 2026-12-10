@@ -1,12 +1,13 @@
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { db } from "@/lib/db";
 import { demoTournaments, withDemo } from "@/lib/demo";
 import { rupiah, tanggal } from "@/lib/format";
-import { gameColor, statusBadge } from "@/lib/data";
-import { calcTicket } from "@/lib/fees";
+import { gameColor, statusBadge, statusLabel } from "@/lib/data";
 import { registerAction } from "@/lib/actions";
 import { requireRole } from "@/lib/session";
+import { getSubscriptionState } from "@/lib/subscription";
 import { getInvoiceDetail, type InvoiceKind } from "@/lib/payment";
 import { PaymentGatewayModal } from "@/components/payment/PaymentGatewayModal";
 
@@ -15,7 +16,9 @@ export default async function PlayerHome({
 }: {
   searchParams: Promise<{ invoice?: string }>;
 }) {
-  await requireRole("PLAYER", "/player");
+  const session = await requireRole("PLAYER", "/player");
+  const periods = await db.subscription.findMany({ where: { userId: session.userId } }).catch(() => []);
+  const premium = getSubscriptionState(periods, new Date()).status === "ACTIVE";
   const { invoice } = await searchParams;
   const [kind, invoiceId] = (invoice ?? "").split(":");
   const invoiceDetail =
@@ -51,10 +54,18 @@ export default async function PlayerHome({
           </BrutaCard>
         </div>
 
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Tag color={premium ? "#FFD02B" : "#9CA3AF"}>{premium ? "★ Premium" : "Gratis"}</Tag>
+          <BrutaLink href="/player/subscription" variant={premium ? "dark" : "sun"} className="!py-2 !text-xs">
+            {premium ? "Kelola Premium →" : "Lihat Premium →"}
+          </BrutaLink>
+        </div>
+
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          {tournaments.length === 0 && (
+            <p className="font-body text-sm text-mutedcream sm:col-span-full">Belum ada turnamen yang membuka pendaftaran.</p>
+          )}
           {tournaments.map((t) => {
-            const solo = calcTicket(t.entryFee, true);
-            const team = calcTicket(t.entryFee, false);
             return (
               <article key={t.id} className="overflow-hidden rounded-2xl border-[3px] border-black bg-card shadow-bruta">
                 <div className="border-b-[3px] border-black px-4 py-4" style={{ background: gameColor(t.game) }}>
@@ -63,21 +74,20 @@ export default async function PlayerHome({
                 </div>
                 <div className="space-y-2 p-4">
                   <div className="flex items-center justify-between">
-                    <Tag color={statusBadge(t.status)}>{t.status}</Tag>
+                    <Tag color={statusBadge(t.status)}>{statusLabel(t.status)}</Tag>
                     <span className="font-body text-xs text-mutedcream">{t._count.registrations}/{t.maxTeams} tim</span>
                   </div>
                   <div className="rounded-xl border-2 border-black bg-elevated px-3 py-2 font-body text-xs">
-                    <p>Tiket tim: <b>{rupiah(team.total)}</b> (tanpa fee)</p>
-                    <p className="mt-1">Tiket solo: <b>{rupiah(solo.total)}</b> = {rupiah(t.entryFee)} + fee {rupiah(solo.convenienceFee)}</p>
+                    <p>Tiket tim / solo: <b>{rupiah(t.entryFee)}</b></p>
                   </div>
                   <form action={registerAction} className="flex gap-2">
                     <input type="hidden" name="tournamentId" value={t.id} />
-                    <input name="teamName" required minLength={3} placeholder="Nama tim..." className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
-                    <select name="mode" className="rounded-lg border-2 border-black bg-white px-1 py-2 font-body text-xs font-bold text-black" defaultValue="team">
+                    <input aria-label="Nama tim" name="teamName" required minLength={3} placeholder="Nama tim..." className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
+                    <select aria-label="Mode pendaftaran" name="mode" className="rounded-lg border-2 border-black bg-white px-1 py-2 font-body text-xs font-bold text-black" defaultValue="team">
                       <option value="team">Tim</option>
                       <option value="solo">Solo</option>
                     </select>
-                    <button type="submit" className="cursor-pointer rounded-lg border-2 border-black bg-sun px-3 py-2 font-display text-[11px] font-black text-black">DAFTAR</button>
+                    <SubmitButton className="cursor-pointer rounded-lg border-2 border-black bg-sun px-3 py-2 font-display text-[11px] font-black text-black">DAFTAR</SubmitButton>
                   </form>
                   <div className="flex gap-2">
                     <BrutaLink href={`/tournaments/${t.id}`} variant="cyan" className="flex-1 !py-2 !text-xs">Detail →</BrutaLink>
@@ -89,7 +99,7 @@ export default async function PlayerHome({
           })}
         </div>
       </main>
-      {invoiceDetail && !invoiceDetail.paid && <PaymentGatewayModal invoice={invoiceDetail} />}
+      {invoiceDetail && <PaymentGatewayModal invoice={invoiceDetail} />}
       <Footer />
     </div>
   );

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { calcSaasFee, calcTicket, invoiceNumber } from "./fees";
+import { FEES } from "./constants";
+import { calcSaasFee, invoiceNumber } from "./fees";
 
 export type InvoiceKind = "REG" | "DEAL" | "AD" | "SAAS";
 
@@ -24,18 +25,14 @@ export async function getInvoiceDetail(kind: InvoiceKind, id: string): Promise<I
       include: { tournament: true },
     });
     if (!reg) return null;
-    const ticket = calcTicket(reg.tournament.entryFee, reg.isSoloPlayer);
     return {
       kind,
       id,
       ref,
       title: `Pendaftaran ${reg.tournament.title}`,
       subtitle: `Tim: ${reg.teamName} (${reg.isSoloPlayer ? "Solo Player" : "Tim"})`,
-      lines: [
-        { label: "Tiket Pendaftaran", amount: reg.tournament.entryFee },
-        { label: "Convenience Fee (Solo Player)", amount: ticket.convenienceFee },
-      ],
-      total: ticket.total,
+      lines: [{ label: "Tiket Pendaftaran", amount: reg.tournament.entryFee }],
+      total: reg.tournament.entryFee,
       paid: reg.paymentStatus === "PAID",
     };
   }
@@ -81,24 +78,17 @@ export async function getInvoiceDetail(kind: InvoiceKind, id: string): Promise<I
   }
 
   if (kind === "SAAS") {
-    const tournament = await db.tournament.findUnique({
-      where: { id },
-      include: { organizer: { include: { tournaments: true } } },
-    });
+    const tournament = await db.tournament.findUnique({ where: { id } });
     if (!tournament) return null;
-    const events = tournament.organizer.tournaments.length;
-    const fee = calcSaasFee(tournament.maxTeams, events);
+    const fee = calcSaasFee(tournament.packageTier);
     return {
       kind,
       id,
       ref,
       title: `Tagihan SaaS Panitia`,
       subtitle: `${tournament.title} (${tournament.maxTeams} tim)`,
-      lines: [
-        { label: "Tarif Standar Acara", amount: fee.gross },
-        { label: "Diskon Langganan (≥3 Acara)", amount: -fee.discount },
-      ],
-      total: fee.net,
+      lines: [{ label: `Paket ${FEES.PACKAGES[tournament.packageTier].label}`, amount: fee }],
+      total: fee,
       paid: tournament.saasFeePaid,
     };
   }

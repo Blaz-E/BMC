@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { calcSponsorDeal, calcTicket } from "@/lib/fees";
+import { calcSponsorDeal } from "@/lib/fees";
 import { buildProposal } from "@/lib/proposal";
 import { requireRole, requireSession, resolveActiveUserId } from "@/lib/session";
 
@@ -17,6 +17,7 @@ const newTournamentSchema = z.object({
   entryFee: z.coerce.number().int().min(0).max(10_000_000),
   prizePool: z.coerce.number().int().min(0).max(1_000_000_000),
   streamUrl: z.string().optional(),
+  packageTier: z.enum(["BASIC", "PLUS"]),
 });
 
 export async function createTournamentAction(formData: FormData) {
@@ -30,6 +31,7 @@ export async function createTournamentAction(formData: FormData) {
     entryFee: formData.get("entryFee"),
     prizePool: formData.get("prizePool"),
     streamUrl: formData.get("streamUrl"),
+    packageTier: formData.get("packageTier"),
   });
   if (!parsed.success) throw new Error("Form belum valid — cek lagi isian.");
   const d = parsed.data;
@@ -48,6 +50,7 @@ export async function createTournamentAction(formData: FormData) {
       prizePool: d.prizePool,
       streamUrl: d.streamUrl || null,
       status: "DRAFT",
+      packageTier: d.packageTier,
       saasFeePaid: false,
     },
   });
@@ -177,7 +180,6 @@ export async function registerAction(formData: FormData) {
   const player = { id: await resolveActiveUserId(session), name: session.name };
 
   const isSolo = mode === "solo";
-  const ticket = calcTicket(t.entryFee, isSolo);
 
   const reg = await db.registration.create({
     data: {
@@ -188,8 +190,7 @@ export async function registerAction(formData: FormData) {
       isSoloPlayer: isSolo,
       seed: t._count.registrations + 1,
       paymentStatus: "UNPAID",
-      amountPaid: ticket.total,
-      convenienceFee: ticket.convenienceFee,
+      amountPaid: t.entryFee,
     },
   });
 
@@ -313,9 +314,14 @@ export async function confirmPaymentAction(kind: string, id: string) {
   if (!kind || !id) throw new Error("Parameter konfirmasi pembayaran tidak lengkap");
 
   if (kind === "REG") {
+    // Registrasi lama bisa masih menyimpan nominal beserta convenience fee.
+    const reg = await db.registration.findUniqueOrThrow({
+      where: { id },
+      include: { tournament: true },
+    });
     await db.registration.update({
       where: { id },
-      data: { paymentStatus: "PAID" },
+      data: { paymentStatus: "PAID", amountPaid: reg.tournament.entryFee },
     });
     revalidatePath("/player");
     revalidatePath("/tournaments");

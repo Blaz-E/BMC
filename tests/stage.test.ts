@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { paidTeamIds, isBracketFinished } from "../src/lib/bracket-engine";
 import { FEES } from "../src/lib/constants";
-import { calcSaasFee, calcSponsorDeal, calcTicket } from "../src/lib/fees";
+import { calcSaasFee, calcSponsorDeal } from "../src/lib/fees";
 import { RULESETS } from "../src/lib/rulesets";
 import { groupSchedule, leagueSchedule, roundRobinRounds, splitGroups, swissSchedule } from "../src/lib/stage-schedule";
 import { bracketToStandings, crossBracketFromGroups, standingsToCrossBracket } from "../src/lib/stage-transition";
@@ -9,13 +9,13 @@ import { computeStageView } from "../src/lib/stage-view";
 import { calculateStandings } from "../src/lib/standings";
 
 describe("Tarif komersial", () => {
-  it("SaaS base Rp180.000 dan convenience fee solo Rp5.000", () => {
-    expect(FEES.SAAS_BASE).toBe(180_000);
-    expect(FEES.CONVENIENCE_FLAT).toBe(5_000);
-    expect(calcSaasFee(16, 0).net).toBe(180_000);
-    expect(calcSaasFee(16, 3).net).toBe(162_000);
-    expect(calcTicket(50_000, true)).toEqual({ entryFee: 50_000, convenienceFee: 5_000, total: 55_000 });
-    expect(calcTicket(50_000, false).convenienceFee).toBe(0);
+  it("paket panitia: Basic Rp150.000 dan Plus Rp300.000 per turnamen", () => {
+    expect(calcSaasFee("BASIC")).toBe(150_000);
+    expect(calcSaasFee("PLUS")).toBe(300_000);
+  });
+
+  it("tidak ada convenience fee, biaya per tim, atau diskon loyalitas", () => {
+    expect(Object.keys(FEES).sort()).toEqual(["PACKAGES", "SUCCESS_RATE"]);
   });
 
   it("success fee sponsor tetap 10%", () => {
