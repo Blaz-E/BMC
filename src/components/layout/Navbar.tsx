@@ -21,6 +21,7 @@ const roleHome: Record<Role, string> = {
 const navAll: Array<{ href: string; label: string; roles: Role[] | "all" }> = [
   { href: "/tournaments", label: "Turnamen", roles: "all" },
   { href: "/lfg", label: "LFG", roles: ["ORGANIZER", "SPONSOR", "PLAYER", "ADMIN"] },
+  { href: "/player/subscription", label: "Langganan", roles: ["PLAYER"] },
   { href: "/sponsors", label: "Sponsor", roles: ["ORGANIZER", "SPONSOR", "ADMIN"] },
   { href: "/help", label: "Bantuan", roles: "all" },
 ];
@@ -47,7 +48,7 @@ export async function Navbar({ active }: { active?: string }) {
               priority
             />
           </span>
-          <span className="font-display text-xl font-black tracking-tight text-cream">
+          <span className="whitespace-nowrap font-display text-base font-black tracking-tight text-cream sm:text-xl">
             NGE-SPORT
           </span>
         </Link>
@@ -67,7 +68,7 @@ export async function Navbar({ active }: { active?: string }) {
         </nav>
 
         {session ? (
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden items-center gap-3 md:flex">
             <div className="hidden text-right lg:block">
               <p className="max-w-[12rem] truncate font-display text-[11px] font-bold uppercase tracking-wide text-cream">
                 {session.name}
@@ -91,11 +92,36 @@ export async function Navbar({ active }: { active?: string }) {
         ) : (
           <Link
             href="/login"
-            className="bruta-press rounded-xl border-[3px] border-black bg-arena px-4 py-2 font-display text-xs font-bold uppercase tracking-wide text-white shadow-bruta sm:px-5 sm:py-3 sm:text-sm"
+            className="bruta-press ml-auto rounded-xl border-[3px] border-black bg-arena px-4 py-2 font-display text-xs font-bold uppercase tracking-wide text-white shadow-bruta sm:px-5 sm:py-3 sm:text-sm"
           >
             Masuk
           </Link>
         )}
+
+        <details className="md:hidden">
+          <summary className="cursor-pointer list-none rounded-xl border-[3px] border-black bg-paperdark px-3 py-2 font-display text-[11px] font-bold uppercase text-cream">
+            Menu ☰
+          </summary>
+          <nav aria-label="Menu seluler" className="absolute inset-x-0 top-full flex flex-col border-y-4 border-black bg-card px-4 py-2 font-body text-sm font-medium">
+            {session && (
+              <Link href={roleHome[session.role]} className="py-3 text-cream">
+                Dashboard {roleLabel[session.role]}
+              </Link>
+            )}
+            {navItems(session?.role).map((item) => (
+              <Link key={item.href} href={item.href} className={cn("py-3", active === item.label ? "text-sun" : "text-mutedcream")}>
+                {item.label}
+              </Link>
+            ))}
+            {session && (
+              <form action={logoutAction}>
+                <button type="submit" className="w-full cursor-pointer py-3 text-left text-poppink">
+                  Keluar ({session.name})
+                </button>
+              </form>
+            )}
+          </nav>
+        </details>
       </div>
     </header>
   );

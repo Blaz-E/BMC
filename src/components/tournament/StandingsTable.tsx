@@ -36,18 +36,18 @@ export function StandingsTable({
           Ada tim dengan poin identik — butuh undian (LOT) untuk menentukan urutan akhir.
         </p>
       )}
-      <table className="w-full min-w-[640px] border-collapse font-body text-sm">
+      <table className="w-full border-collapse sm:min-w-[640px] font-body text-sm">
         <thead>
           <tr className="border-b-[3px] border-black bg-paperdark text-left font-display text-[10px] uppercase tracking-wider text-mutedcream">
             <th className="px-3 py-2">#</th>
             <th className="px-3 py-2">Tim</th>
-            <th className="px-2 py-2 text-center" title="Main">M</th>
-            <th className="px-2 py-2 text-center" title="Menang">W</th>
-            <th className="px-2 py-2 text-center" title="Seri">D</th>
-            <th className="px-2 py-2 text-center" title="Kalah">L</th>
-            <th className="px-2 py-2 text-center" title="Selisih skor">+/−</th>
+            <th className="hidden px-2 py-2 text-center sm:table-cell" title="Main">M</th>
+            <th className="hidden px-2 py-2 text-center sm:table-cell" title="Menang">W</th>
+            <th className="hidden px-2 py-2 text-center sm:table-cell" title="Seri">D</th>
+            <th className="hidden px-2 py-2 text-center sm:table-cell" title="Kalah">L</th>
+            <th className="hidden px-2 py-2 text-center sm:table-cell" title="Selisih skor">+/−</th>
             <th className="px-2 py-2 text-center">Poin</th>
-            <th className="px-3 py-2 text-center">Peluang Lolos</th>
+            <th className="px-3 py-2 text-center">Peluang<span className="hidden sm:inline"> Lolos</span></th>
           </tr>
         </thead>
         <tbody>
@@ -61,7 +61,7 @@ export function StandingsTable({
                 key={row.teamId}
                 className={`${qualifies ? "bg-poplime/15" : ""} ${cutLine ? "border-b-[3px] border-popcyan" : "border-b border-black/20"}`}
               >
-                <td className="px-3 py-2 font-display font-black">
+                <td className="whitespace-nowrap px-3 py-2 font-display font-black">
                   {qualifies ? "▲" : "▼"} {row.rank}
                 </td>
                 <td className="px-3 py-2 font-bold">
@@ -71,12 +71,15 @@ export function StandingsTable({
                       DQ
                     </span>
                   )}
+                  <span className="block font-normal text-[11px] text-mutedcream sm:hidden">
+                    {row.played} main · {row.wins}M {row.draws}S {row.losses}K · selisih {row.scoreDifference > 0 ? "+" : ""}{row.scoreDifference}
+                  </span>
                 </td>
-                <td className="px-2 py-2 text-center">{row.played}</td>
-                <td className="px-2 py-2 text-center text-win">{row.wins}</td>
-                <td className="px-2 py-2 text-center text-mutedcream">{row.draws}</td>
-                <td className="px-2 py-2 text-center text-lose">{row.losses}</td>
-                <td className="px-2 py-2 text-center">{row.scoreDifference > 0 ? `+${row.scoreDifference}` : row.scoreDifference}</td>
+                <td className="hidden px-2 py-2 text-center sm:table-cell">{row.played}</td>
+                <td className="hidden px-2 py-2 text-center sm:table-cell text-win">{row.wins}</td>
+                <td className="hidden px-2 py-2 text-center sm:table-cell text-mutedcream">{row.draws}</td>
+                <td className="hidden px-2 py-2 text-center sm:table-cell text-lose">{row.losses}</td>
+                <td className="hidden px-2 py-2 text-center sm:table-cell">{row.scoreDifference > 0 ? `+${row.scoreDifference}` : row.scoreDifference}</td>
                 <td className="px-2 py-2 text-center font-display font-black text-sun">{row.points}</td>
                 <td className="px-3 py-2 text-center font-display text-xs font-bold">
                   {probability === undefined ? "–" : `${Math.round(probability * 100)}%`}

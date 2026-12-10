@@ -17,3 +17,28 @@ export function gameColor(game: string) {
 }
 
 export { rupiah };
+
+// Label tampilan untuk nilai enum; data di database tidak berubah.
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Draf",
+  OPEN: "Dibuka",
+  ONGOING: "Berlangsung",
+  FINISHED: "Selesai",
+  UPCOMING: "Akan datang",
+  ACTIVE: "Berjalan",
+  COMPLETED: "Selesai",
+  PENDING: "Menunggu",
+  READY: "Siap main",
+  DONE: "Selesai",
+  PAID: "Lunas",
+  UNPAID: "Belum bayar",
+  FUNDED: "Terdanai",
+  CLOSED: "Ditutup",
+  ACCEPTED: "Disetujui",
+  DISBURSED: "Dicairkan",
+  REJECTED: "Ditolak",
+};
+
+export function statusLabel(status: string) {
+  return STATUS_LABEL[status] ?? status;
+}
