@@ -21,6 +21,11 @@ enum TournamentStatus {
   FINISHED
 }
 
+enum PackageTier {
+  BASIC
+  PLUS
+}
+
 enum MatchStatus {
   PENDING
   READY
@@ -58,6 +63,17 @@ enum AdSlotPlacement {
   BREAK_BANNER
 }
 
+enum SubscriptionPlan {
+  MONTHLY
+  YEARLY
+}
+
+// Kedaluwarsa tidak disimpan: dihitung dari endDate supaya tidak pernah basi.
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+}
+
 enum StageFormat {
   GROUP
   LEAGUE
@@ -87,6 +103,23 @@ model User {
   adBookings    AdBooking[]
   tickets       HelpTicket[]  @relation("TicketAuthor")
   ticketReplies HelpTicket[]  @relation("TicketReplier")
+  subscriptions Subscription[]
+}
+
+// Satu baris per periode yang diaktifkan (riwayat tidak ditimpa).
+model Subscription {
+  id          String             @id @default(cuid())
+  userId      String
+  user        User               @relation(fields: [userId], references: [id])
+  plan        SubscriptionPlan
+  status      SubscriptionStatus @default(ACTIVE)
+  startDate   DateTime
+  endDate     DateTime
+  priceAmount Int
+  isSimulated Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+
+  @@index([userId, endDate])
 }
 
 model Tournament {
@@ -104,6 +137,7 @@ model Tournament {
   status      TournamentStatus @default(DRAFT)
   streamUrl   String?
   saasFeePaid Boolean  @default(false)
+  packageTier PackageTier @default(BASIC)
   createdAt   DateTime @default(now())
 
   registrations Registration[]
@@ -156,6 +190,7 @@ model Registration {
   seed           Int?
   paymentStatus  PaymentStatus @default(UNPAID)
   amountPaid     Int      @default(0)
+  // Tarif dihapus; kolom dipertahankan hanya untuk data lama, tidak diisi lagi.
   convenienceFee Int      @default(0)
   createdAt      DateTime @default(now())
   stageTeams     StageTeam[]

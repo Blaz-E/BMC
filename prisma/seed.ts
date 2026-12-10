@@ -16,6 +16,7 @@ async function main() {
   await db.stageTeam.deleteMany();
   await db.stage.deleteMany();
   await db.registration.deleteMany();
+  await db.subscription.deleteMany();
   await db.helpTicket.deleteMany();
   await db.rejectedUser.deleteMany();
   await db.tournament.deleteMany();
