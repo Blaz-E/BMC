@@ -157,10 +157,11 @@ async function TournamentGrid() {
   const tournaments = await withDemo(
     () =>
       db.tournament.findMany({
+        where: { status: { in: ["OPEN", "ONGOING"] } },
         orderBy: { startDate: "asc" },
         include: { _count: { select: { registrations: true } } },
       }),
-    demoTournaments
+    demoTournaments.filter((t) => t.status === "OPEN" || t.status === "ONGOING")
   );
   return (
     <section className="mx-auto max-w-6xl px-4 py-12">
@@ -173,6 +174,9 @@ async function TournamentGrid() {
           </p>
       </div>
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {tournaments.length === 0 && (
+          <p className="font-body text-sm text-mutedcream sm:col-span-full">Belum ada turnamen aktif.</p>
+        )}
         {tournaments.map((t) => (
           <article
             key={t.id}
@@ -304,7 +308,7 @@ export default async function Home() {
   const bracketTournament = await withDemo(
     () =>
       db.tournament.findFirst({
-        where: { matches: { some: knockout } },
+        where: { status: { not: "FINISHED" }, matches: { some: knockout } },
         orderBy: { startDate: "asc" },
         include: {
           matches: { where: knockout, orderBy: [{ round: "asc" }, { position: "asc" }] },

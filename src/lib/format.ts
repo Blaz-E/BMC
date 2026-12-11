@@ -23,3 +23,7 @@ export function tanggalJamWIB(date: Date): string {
   }).format(date);
   return `${teks} WIB`;
 }
+
+/** YYYY-MM-DD (zona WIB) untuk input tanggal, sekian hari dari sekarang. */
+export const tanggalInput = (daysAhead = 0) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(Date.now() + daysAhead * 86_400_000);

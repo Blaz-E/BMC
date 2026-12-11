@@ -1,4 +1,5 @@
 import { SubmitButton } from "@/components/ui/SubmitButton";
+import { tanggalInput } from "@/lib/format";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaTitle } from "@/components/ui/bruta";
 import { createTournamentAction } from "@/lib/actions";
@@ -16,7 +17,7 @@ export default async function NewTournamentPage() {
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar active="Panitia" />
+      <Navbar active="/organizer" />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
         <BrutaTitle color="#8B5CF6">Buat Turnamen</BrutaTitle>
 
@@ -38,7 +39,7 @@ export default async function NewTournamentPage() {
                 </div>
                 <div>
                   <label className="font-display text-[11px] font-bold">TANGGAL</label>
-                  <input aria-label="TANGGAL" name="startDate" type="date" required defaultValue="2026-11-15" className={input} />
+                  <input aria-label="TANGGAL" name="startDate" type="date" required min={tanggalInput()} defaultValue={tanggalInput(30)} className={input} />
                 </div>
               </div>
               <div>

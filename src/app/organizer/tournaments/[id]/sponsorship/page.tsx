@@ -8,6 +8,7 @@ import { demoTournamentDetail, withDemo } from "@/lib/demo";
 import { createProposalAction } from "@/lib/actions";
 import { buildProposal } from "@/lib/proposal";
 import { requireRole } from "@/lib/session";
+import { fundingOpen } from "@/lib/registration";
 
 const input =
   "w-full rounded-xl border-[3px] border-black bg-white px-3 py-2 font-body text-sm font-medium text-black";
@@ -42,13 +43,16 @@ export default async function SponsorshipPage({
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar active="Panitia" />
+      <Navbar active="/organizer" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#FF6B1A">{t.title}</BrutaTitle>
 
         <div className="mt-6 grid gap-5 lg:grid-cols-2">
           <BrutaCard className="p-5">
             <p className="font-display text-sm font-black">FORM PROPOSAL</p>
+            {!fundingOpen(t.status) ? (
+              <p className="mt-3 font-body text-sm text-mutedcream">Turnamen sudah selesai, proposal baru tidak bisa dibuat.</p>
+            ) : (
             <form action={createProposalAction} className="mt-3 space-y-3">
               <input type="hidden" name="tournamentId" value={t.id} />
               <div>
@@ -73,6 +77,7 @@ export default async function SponsorshipPage({
                 Simpan ke Directory →
               </SubmitButton>
             </form>
+            )}
           </BrutaCard>
 
           <BrutaCard className="p-5">

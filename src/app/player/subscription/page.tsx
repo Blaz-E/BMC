@@ -49,7 +49,7 @@ export default async function SubscriptionPage({
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar active="Langganan" />
+      <Navbar active="/player/subscription" />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
         <BrutaTitle color="#22D3EE">Langganan Player</BrutaTitle>
 

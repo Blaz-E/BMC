@@ -4,6 +4,7 @@ import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaLink, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { BracketBoard } from "@/components/tournament/BracketBoard";
 import { StandingsTable } from "@/components/tournament/StandingsTable";
+import { ScheduleByRound } from "@/components/tournament/ScheduleByRound";
 import { gameColor, statusBadge, statusLabel } from "@/lib/data";
 import { rupiah, tanggal } from "@/lib/format";
 import { db } from "@/lib/db";
@@ -11,6 +12,7 @@ import { demoTournamentDetail, withDemo } from "@/lib/demo";
 import { rulesetByKey } from "@/lib/rulesets";
 import { computeStageView } from "@/lib/stage-view";
 import { getSession } from "@/lib/session";
+import { fundingOpen } from "@/lib/registration";
 
 export default async function Detail({
   params,
@@ -70,7 +72,7 @@ export default async function Detail({
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar />
+      <Navbar active="/tournaments" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <div className="flex flex-wrap items-center gap-2">
           <Tag color={statusBadge(t.status)}>{statusLabel(t.status)}</Tag>
@@ -117,7 +119,7 @@ export default async function Detail({
                 {activeStage.name} · {rulesetByKey(activeStage.rulesetKey).label}
               </p>
               <p className="font-body text-xs text-mutedcream">
-                Format {activeStage.format.replace("_", " ")} · {activeStage.advanceCount} tim lolos ·{" "}
+                Format {activeStage.format.replace("_", " ")} · {activeStage.advanceCount > 0 && `${activeStage.advanceCount} tim lolos · `}
                 {rulesetByKey(activeStage.rulesetKey).notes}
               </p>
             </BrutaCard>
@@ -145,23 +147,7 @@ export default async function Detail({
                 {view.isKnockout ? (
                   <BracketBoard matches={activeMatches} nameOf={nameOf} />
                 ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {activeMatches.map((match) => (
-                      <div key={match.id} className="rounded-2xl border-[3px] border-black bg-cream p-3 text-black shadow-bruta">
-                        <p className="font-display text-[10px] font-black uppercase text-black/60">
-                          Ronde {match.round} · {statusLabel(match.status)}
-                        </p>
-                        <div className="mt-1 flex items-center justify-between font-body text-sm font-bold">
-                          <span>{nameOf(match.teamAId)}</span>
-                          <span className="font-display">{match.scoreA ?? "–"}</span>
-                        </div>
-                        <div className="mt-1 flex items-center justify-between border-t-2 border-dashed border-black/20 pt-1 font-body text-sm font-bold">
-                          <span>{nameOf(match.teamBId)}</span>
-                          <span className="font-display">{match.scoreB ?? "–"}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <ScheduleByRound matches={activeMatches} nameOf={nameOf} groupOf={(teamId) => activeStage?.teams.find((team) => team.registrationId === teamId)?.groupName} />
                 )}
               </div>
             )}
@@ -186,7 +172,7 @@ export default async function Detail({
               {isOwner && (
                 <>
                   <BrutaLink href={`/organizer/tournaments/${t.id}/manage`} variant="lime" className="flex-1 !py-2 !text-xs">Kelola Tahap ⚙</BrutaLink>
-                  <BrutaLink href={`/organizer/tournaments/${t.id}/sponsorship`} variant="sun" className="flex-1 !py-2 !text-xs">+ Proposal</BrutaLink>
+                  {fundingOpen(t.status) && <BrutaLink href={`/organizer/tournaments/${t.id}/sponsorship`} variant="sun" className="flex-1 !py-2 !text-xs">+ Proposal</BrutaLink>}
                 </>
               )}
               {session?.role === "PLAYER" && (
@@ -213,7 +199,7 @@ export default async function Detail({
             </div>
             <div className="mt-4 flex gap-2">
               <BrutaLink href="/sponsors" variant="sun" className="flex-1 !py-2 !text-xs">Directory →</BrutaLink>
-              {isOwner && (
+              {isOwner && fundingOpen(t.status) && (
                 <BrutaLink href={`/organizer/tournaments/${t.id}/sponsorship`} variant="lime" className="flex-1 !py-2 !text-xs">+ Proposal</BrutaLink>
               )}
             </div>

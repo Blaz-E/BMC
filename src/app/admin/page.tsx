@@ -37,7 +37,7 @@ function Stat({
   return (
     <BrutaCard className="p-4">
       <div className="h-2 w-10 rounded-full border-2 border-black" style={{ background: color }} />
-      <p className="mt-2 font-display text-2xl font-black text-cream">{value}</p>
+      <p className="mt-2 break-words font-display text-lg font-black text-cream sm:text-2xl">{value}</p>
       <p className="font-body text-[11px] uppercase tracking-wide text-mutedcream">
         {label}
       </p>
@@ -91,7 +91,7 @@ export default async function AdminPage({
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar />
+      <Navbar active="/admin" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#FF2E2E" text="text-white">
           Dashboard Admin

@@ -35,7 +35,18 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
   if (!open || (invoice.paid && stage === "PILIH")) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex overflow-y-auto bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="judul-simulasi">
+    // showModal() bawaan browser: fokus terkurung di dalam dialog dan Escape menutupnya.
+    <dialog
+      ref={(el) => {
+        if (el && !el.open) el.showModal();
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (stage !== "PROSES") close();
+      }}
+      aria-labelledby="judul-simulasi"
+      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-black/80 p-4"
+    >
       <BrutaCard className={cn("m-auto w-full max-w-md bg-cream p-0 text-black", stage === "PILIH" && "md:max-w-2xl")}>
         <div className="flex items-center justify-between border-b-[3px] border-black bg-sun px-4 py-3">
           <p id="judul-simulasi" className="font-display text-xs font-black uppercase tracking-wide">Simulasi Pembayaran</p>
@@ -61,7 +72,7 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
               <p className="text-win">Status: LUNAS (SIMULASI)</p>
               <p>Tidak ada uang yang berpindah.</p>
             </div>
-            <button onClick={close} className="mt-5 w-full cursor-pointer rounded-xl border-[3px] border-black bg-arena px-4 py-3 font-display text-xs font-black uppercase text-white shadow-bruta">
+            <button autoFocus onClick={close} className="mt-5 w-full cursor-pointer rounded-xl border-[3px] border-black bg-arena px-4 py-3 font-display text-xs font-black uppercase text-white shadow-bruta">
               Selesai
             </button>
           </div>
@@ -159,6 +170,6 @@ export function PaymentGatewayModal({ invoice }: { invoice: InvoiceDetail }) {
           </div>
         )}
       </BrutaCard>
-    </div>
+    </dialog>
   );
 }

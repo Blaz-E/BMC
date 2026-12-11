@@ -21,7 +21,7 @@ export default async function HelpPage() {
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar />
+      <Navbar active="/help" />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
         <BrutaTitle color="#22D3EE">Bantuan / Helpdesk</BrutaTitle>
         <p className="mt-4 font-body text-sm text-mutedcream">

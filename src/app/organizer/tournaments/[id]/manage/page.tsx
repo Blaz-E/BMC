@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { Navbar, Footer } from "@/components/layout/Navbar";
 import { BrutaCard, BrutaTitle, Tag } from "@/components/ui/bruta";
 import { BracketBoard } from "@/components/tournament/BracketBoard";
+import { StageFields } from "@/components/tournament/StageFields";
 import { isStageComplete } from "@/lib/bracket-engine";
 import { StandingsTable } from "@/components/tournament/StandingsTable";
+import { ScheduleByRound } from "@/components/tournament/ScheduleByRound";
 import { db } from "@/lib/db";
 import { demoTournamentDetail, withDemo } from "@/lib/demo";
 import { rupiah, tanggal } from "@/lib/format";
@@ -89,7 +91,7 @@ export default async function ManagePage({
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar active="Panitia" />
+      <Navbar active="/organizer" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <div className="flex flex-wrap items-center gap-2">
           <Tag color={statusBadge(t.status)}>{statusLabel(t.status)}</Tag>
@@ -163,7 +165,7 @@ export default async function ManagePage({
                 <div>
                   <p className="font-display text-lg font-black">TAHAP {activeStage.order} · {activeStage.name}</p>
                   <p className="font-body text-xs text-mutedcream">
-                    {STAGE_FORMATS.find((f) => f.value === activeStage.format)?.label ?? activeStage.format} · preset {rulesetByKey(activeStage.rulesetKey).label} · {activeStage.advanceCount} tim lolos · {statusLabel(activeStage.status)}
+                    {STAGE_FORMATS.find((f) => f.value === activeStage.format)?.label ?? activeStage.format} · preset {rulesetByKey(activeStage.rulesetKey).label} · {activeStage.advanceCount > 0 && `${activeStage.advanceCount} tim lolos · `}{statusLabel(activeStage.status)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -242,24 +244,7 @@ export default async function ManagePage({
                 {view.isKnockout ? (
                   <BracketBoard matches={activeMatches} nameOf={nameOf} renderSlot={(match) => <ScoreForm match={match} tournamentId={t.id} teams={[nameOf(match.teamAId), nameOf(match.teamBId)]} />} />
                 ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {activeMatches.map((match) => (
-                      <div key={match.id} className="rounded-2xl border-[3px] border-black bg-cream p-3 text-black shadow-bruta">
-                        <p className="font-display text-[10px] font-black uppercase text-black/60">
-                          Ronde {match.round} · {statusLabel(match.status)}
-                        </p>
-                        <div className="mt-1 flex items-center justify-between font-body text-sm font-bold">
-                          <span>{nameOf(match.teamAId)}</span>
-                          <span className="font-display">{match.scoreA ?? "–"}</span>
-                        </div>
-                        <div className="mt-1 flex items-center justify-between border-t-2 border-dashed border-black/20 pt-1 font-body text-sm font-bold">
-                          <span>{nameOf(match.teamBId)}</span>
-                          <span className="font-display">{match.scoreB ?? "–"}</span>
-                        </div>
-                        <ScoreForm match={match} tournamentId={t.id} teams={[nameOf(match.teamAId), nameOf(match.teamBId)]} />
-                      </div>
-                    ))}
-                  </div>
+                  <ScheduleByRound matches={activeMatches} nameOf={nameOf} groupOf={(teamId) => activeStage?.teams.find((team) => team.registrationId === teamId)?.groupName} action={(match) => <ScoreForm match={match} tournamentId={t.id} teams={[nameOf(match.teamAId), nameOf(match.teamBId)]} />} />
                 )}
               </div>
             ) : (
@@ -306,40 +291,16 @@ export default async function ManagePage({
           <p className="font-display text-sm font-black">+ TAMBAH TAHAP</p>
           <form action={createStageAction} className="mt-3 grid gap-2 sm:grid-cols-2">
             <input type="hidden" name="tournamentId" value={t.id} />
-            <div>
-              <label className="font-display text-[10px] font-bold uppercase">Nama Tahap</label>
-              <input aria-label="Nama Tahap" name="name" required minLength={3} defaultValue="Fase Grup" className={input} />
-            </div>
-            <div>
-              <label className="font-display text-[10px] font-bold uppercase">Format</label>
-              <select aria-label="Format" name="format" defaultValue="GROUP" className={input}>
-                {STAGE_FORMATS.map((format) => (
-                  <option key={format.value} value={format.value}>{format.label}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="font-display text-[10px] font-bold uppercase">Preset Gim</label>
-              <select aria-label="Preset Gim" name="rulesetKey" defaultValue={rulesetByKey("MLBB").key} className={input}>
-                {RULESET_LIST.map((ruleset) => (
-                  <option key={ruleset.key} value={ruleset.key}>{ruleset.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
+            <StageFields inputClass={input}>
               <div>
-                <label className="font-display text-[10px] font-bold uppercase">Lolos</label>
-                <input aria-label="Lolos" name="advanceCount" type="number" min={0} max={64} defaultValue={4} className={input} />
+                <label className="font-display text-[10px] font-bold uppercase">Preset Gim</label>
+                <select aria-label="Preset Gim" name="rulesetKey" defaultValue={rulesetByKey("MLBB").key} className={input}>
+                  {RULESET_LIST.map((ruleset) => (
+                    <option key={ruleset.key} value={ruleset.key}>{ruleset.label}</option>
+                  ))}
+                </select>
               </div>
-              <div>
-                <label className="font-display text-[10px] font-bold uppercase">Grup</label>
-                <input aria-label="Grup" name="groupCount" type="number" min={1} max={8} defaultValue={2} className={input} />
-              </div>
-              <div>
-                <label className="font-display text-[10px] font-bold uppercase">Ronde Swiss</label>
-                <input aria-label="Ronde Swiss" name="swissRounds" type="number" min={1} max={10} defaultValue={3} className={input} />
-              </div>
-            </div>
+            </StageFields>
             <SubmitButton className="bruta-press cursor-pointer rounded-xl border-[3px] border-black bg-sun px-4 py-3 font-display text-xs font-black uppercase text-black shadow-bruta sm:col-span-2">
               Buat Tahap + Generate Jadwal →
             </SubmitButton>

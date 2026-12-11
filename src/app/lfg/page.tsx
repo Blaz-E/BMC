@@ -36,7 +36,7 @@ export default async function LfgPage() {
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar />
+      <Navbar active="/lfg" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#22D3EE">Papan LFG</BrutaTitle>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

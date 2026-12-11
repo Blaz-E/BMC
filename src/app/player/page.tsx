@@ -45,7 +45,7 @@ export default async function PlayerHome({
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar active="Player" />
+      <Navbar active="/player" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#22D3EE">Dashboard Player</BrutaTitle>
 
@@ -72,7 +72,7 @@ export default async function PlayerHome({
           {myRegistrations.length === 0 && (
             <p className="mt-2 font-body text-sm text-mutedcream">Kamu belum mendaftar turnamen apa pun.</p>
           )}
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3 grid gap-2 lg:grid-cols-2">
             {myRegistrations.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-black bg-elevated px-3 py-2">
                 <div className="min-w-0">
@@ -94,7 +94,7 @@ export default async function PlayerHome({
           </ul>
         </BrutaCard>
 
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {tournaments.length === 0 && (
             <p className="font-body text-sm text-mutedcream sm:col-span-full">Belum ada turnamen yang membuka pendaftaran.</p>
           )}

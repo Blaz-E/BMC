@@ -7,14 +7,14 @@ import { db } from "@/lib/db";
 import { calcSponsorDeal } from "@/lib/fees";
 import { buildProposal } from "@/lib/proposal";
 import { requireRole, requireSession, requireTournamentOwner, resolveActiveUserId } from "@/lib/session";
-import { registrationBlock } from "@/lib/registration";
+import { fundingOpen, isUpcomingDate, registrationBlock } from "@/lib/registration";
 import { lfgView } from "@/lib/lfg";
 
 const newTournamentSchema = z.object({
   title: z.string().min(4).max(80),
   game: z.string().min(2).max(40),
   description: z.string().min(10).max(500),
-  startDate: z.string().min(8),
+  startDate: z.iso.date().refine(isUpcomingDate),
   maxTeams: z.coerce.number().int().min(2).max(32),
   entryFee: z.coerce.number().int().min(0).max(10_000_000),
   prizePool: z.coerce.number().int().min(0).max(1_000_000_000),
@@ -35,7 +35,7 @@ export async function createTournamentAction(formData: FormData) {
     streamUrl: formData.get("streamUrl"),
     packageTier: formData.get("packageTier"),
   });
-  if (!parsed.success) throw new Error("Form belum valid — cek lagi isian.");
+  if (!parsed.success) redirect("/organizer/tournaments/new?err=form");
   const d = parsed.data;
 
   const org = { id: await resolveActiveUserId(session) };
@@ -89,12 +89,13 @@ export async function createProposalAction(formData: FormData) {
     expectedReach: formData.get("expectedReach"),
     contact: formData.get("contact"),
   });
-  if (!parsed.success) throw new Error("Form proposal belum valid.");
+  if (!parsed.success) redirect("/sponsors?err=form");
   const d = parsed.data;
 
   await requireTournamentOwner(d.tournamentId);
   const t = await db.tournament.findUnique({ where: { id: d.tournamentId } });
   if (!t) throw new Error("Turnamen tidak ditemukan.");
+  if (!fundingOpen(t.status)) redirect(`/organizer/tournaments/${t.id}/sponsorship?err=selesai`);
 
   const pitchText = buildProposal({
     eventName: t.title,
@@ -121,7 +122,7 @@ export async function createProposalAction(formData: FormData) {
 
   revalidatePath("/sponsors");
   revalidatePath(`/tournaments/${t.id}`);
-  redirect("/sponsors");
+  redirect("/sponsors?ok=proposal");
 }
 
 const fundSchema = z.object({
@@ -135,8 +136,15 @@ export async function fundProposalAction(formData: FormData) {
     proposalId: formData.get("proposalId"),
     amount: formData.get("amount"),
   });
-  if (!parsed.success) throw new Error("Nominal minimal Rp 50.000.");
+  if (!parsed.success) redirect(`/sponsors/${encodeURIComponent(String(formData.get("proposalId")))}?err=nominal`);
   const { proposalId, amount } = parsed.data;
+
+  const proposal = await db.sponsorProposal.findUniqueOrThrow({
+    where: { id: proposalId },
+    include: { tournament: { select: { status: true } } },
+  });
+  // Halaman sudah menyembunyikan formnya; kiriman basi cukup dikembalikan ke sana.
+  if (!fundingOpen(proposal.tournament.status)) redirect(`/sponsors/${proposalId}?err=selesai`);
 
   const sponsor = { id: await resolveActiveUserId(session) };
   const { platformFee, netToOrganizer } = calcSponsorDeal(amount);
@@ -225,6 +233,8 @@ export async function lfgInviteAction(formData: FormData) {
     await db.lfgInvite.create({
       data: { postId: post.id, fromUserId: playerId, message: parsed.data.message },
     });
+    revalidatePath("/lfg");
+    redirect("/lfg?ok=undang");
   }
 
   revalidatePath("/lfg");
@@ -244,8 +254,12 @@ export async function lfgRespondAction(formData: FormData) {
         db.lfgInvite.update({ where: { id: invite.id }, data: { accepted: true } }),
         db.lfgPost.update({ where: { id: invite.postId }, data: { status: "TEAM_FORMED" } }),
       ]);
+      revalidatePath("/lfg");
+      redirect("/lfg?ok=terima");
     } else if (formData.get("decision") === "tolak") {
       await db.lfgInvite.delete({ where: { id: invite.id } });
+      revalidatePath("/lfg");
+      redirect("/lfg?ok=tolak");
     }
   }
 
@@ -265,11 +279,15 @@ export async function bookAdAction(formData: FormData) {
     brandName: formData.get("brandName"),
     bannerText: formData.get("bannerText"),
   });
-  if (!parsed.success) throw new Error("Brand + teks banner wajib diisi.");
+  if (!parsed.success) redirect("/sponsor?err=form");
   const sponsor = { id: await resolveActiveUserId(session) };
 
-  const slot = await db.adSlot.findUnique({ where: { id: parsed.data.slotId } });
+  const slot = await db.adSlot.findUnique({
+    where: { id: parsed.data.slotId },
+    include: { tournament: { select: { status: true } } },
+  });
   if (!slot) throw new Error("Slot iklan tidak ditemukan.");
+  if (!fundingOpen(slot.tournament.status)) redirect("/sponsor?err=selesai");
 
   const booking = await db.adBooking.create({
     data: {
@@ -299,7 +317,7 @@ export async function helpTicketAction(formData: FormData) {
     subject: formData.get("subject"),
     message: formData.get("message"),
   });
-  if (!parsed.success) throw new Error("Subjek + pesan belum lengkap.");
+  if (!parsed.success) redirect("/help?err=form");
   const user = { id: await resolveActiveUserId(session) };
 
   await db.helpTicket.create({
@@ -307,6 +325,7 @@ export async function helpTicketAction(formData: FormData) {
   });
 
   revalidatePath("/help");
+  redirect("/help?ok=tiket");
 }
 
 const replySchema = z.object({
@@ -334,7 +353,7 @@ export async function replyTicketAction(formData: FormData) {
 
   revalidatePath("/admin");
   revalidatePath("/help");
-  redirect("/admin");
+  redirect("/admin?ok=balas");
 }
 
 export async function confirmPaymentAction(kind: string, id: string) {
@@ -354,6 +373,11 @@ export async function confirmPaymentAction(kind: string, id: string) {
     revalidatePath("/player");
     revalidatePath("/tournaments");
   } else if (kind === "DEAL") {
+    const deal = await db.sponsorDeal.findUniqueOrThrow({
+      where: { id },
+      include: { proposal: { select: { tournament: { select: { status: true } } } } },
+    });
+    if (!fundingOpen(deal.proposal.tournament.status)) redirect(`/sponsors/${deal.proposalId}?err=selesai`);
     await db.sponsorDeal.update({
       where: { id },
       data: { status: "PAID" },
@@ -361,6 +385,11 @@ export async function confirmPaymentAction(kind: string, id: string) {
     revalidatePath("/sponsor");
     revalidatePath("/sponsors");
   } else if (kind === "AD") {
+    const booking = await db.adBooking.findUniqueOrThrow({
+      where: { id },
+      include: { slot: { select: { tournament: { select: { status: true } } } } },
+    });
+    if (!fundingOpen(booking.slot.tournament.status)) redirect("/sponsor?err=selesai");
     await db.adBooking.update({
       where: { id },
       data: { paymentStatus: "PAID" },

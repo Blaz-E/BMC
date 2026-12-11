@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Notice } from "@/components/ui/Notice";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,6 +31,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full flex flex-col bg-void text-cream antialiased">
         {children}
+        <Suspense>
+          <Notice />
+        </Suspense>
       </body>
     </html>
   );

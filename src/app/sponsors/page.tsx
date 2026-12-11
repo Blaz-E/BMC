@@ -17,7 +17,9 @@ export default async function SponsorsPage() {
         where:
           session.role === "ORGANIZER"
             ? { tournament: { organizerId: session.userId } }
-            : undefined,
+            : session.role === "SPONSOR"
+              ? { tournament: { status: { not: "FINISHED" } } }
+              : undefined,
         orderBy: { createdAt: "desc" },
         include: {
           tournament: { select: { title: true, game: true } },
@@ -29,7 +31,7 @@ export default async function SponsorsPage() {
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar />
+      <Navbar active="/sponsors" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#FF6B1A">Sponsor Directory</BrutaTitle>
         <div className="mt-6 grid gap-5 sm:grid-cols-2">

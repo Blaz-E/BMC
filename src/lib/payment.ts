@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { FEES } from "./constants";
 import { calcSaasFee, invoiceNumber } from "./fees";
+import { fundingOpen } from "./registration";
 
 export type InvoiceKind = "REG" | "DEAL" | "AD" | "SAAS";
 
@@ -42,7 +43,7 @@ export async function getInvoiceDetail(kind: InvoiceKind, id: string): Promise<I
       where: { id },
       include: { proposal: { include: { tournament: true } } },
     });
-    if (!deal) return null;
+    if (!deal || (deal.status !== "PAID" && !fundingOpen(deal.proposal.tournament.status))) return null;
     return {
       kind,
       id,
@@ -63,7 +64,7 @@ export async function getInvoiceDetail(kind: InvoiceKind, id: string): Promise<I
       where: { id },
       include: { slot: { include: { tournament: true } } },
     });
-    if (!booking) return null;
+    if (!booking || (booking.paymentStatus !== "PAID" && !fundingOpen(booking.slot.tournament.status))) return null;
     const price = booking.amount > 0 ? booking.amount : booking.slot.price;
     return {
       kind,

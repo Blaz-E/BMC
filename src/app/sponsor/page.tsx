@@ -23,6 +23,7 @@ export default async function SponsorHome({
   const proposals = await withDemo(
     () =>
       db.sponsorProposal.findMany({
+        where: { tournament: { status: { not: "FINISHED" } } },
         orderBy: { createdAt: "desc" },
         include: {
           tournament: { select: { title: true } },
@@ -47,6 +48,7 @@ export default async function SponsorHome({
   const adSlots = await withDemo(
     () =>
       db.adSlot.findMany({
+        where: { tournament: { status: { not: "FINISHED" } } },
         include: {
           tournament: { select: { title: true } },
           bookings: true,
@@ -61,7 +63,7 @@ export default async function SponsorHome({
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar active="Sponsor" />
+      <Navbar active="/sponsor" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#FF6B1A">Dashboard Sponsor</BrutaTitle>
 
@@ -121,7 +123,7 @@ export default async function SponsorHome({
 
         <BrutaCard className="mt-6 p-5">
           <p className="font-display text-sm font-black">BOOKING SLOT IKLAN STREAM UMKM</p>
-          <form action={bookAdAction} className="mt-3 grid gap-2 sm:grid-cols-4">
+          <form action={bookAdAction} className="mt-3 grid gap-2 sm:grid-cols-4 [&>*]:min-w-0">
             <select aria-label="Slot iklan" name="slotId" className="rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" defaultValue="">
               <option value="" disabled>Pilih slot…</option>
               {adSlots.filter((s) => s.bookings.length === 0).map((s) => (

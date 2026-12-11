@@ -111,6 +111,14 @@ export const STAGE_FORMATS = [
 
 export type StageFormatKey = (typeof STAGE_FORMATS)[number]["value"];
 
+/** Konfigurasi yang relevan per format. Lolos = jumlah tim yang maju ke tahap berikutnya. */
+export const STAGE_FIELDS: Record<StageFormatKey, Array<"advanceCount" | "groupCount" | "swissRounds">> = {
+  GROUP: ["advanceCount", "groupCount"],
+  LEAGUE: ["advanceCount"],
+  SWISS: ["advanceCount", "swissRounds"],
+  SINGLE_ELIMINATION: [],
+};
+
 /** Konfigurasi mesin klasemen dari preset gim tahap. */
 export function standingConfig(rulesetKey: string) {
   const ruleset = rulesetByKey(rulesetKey);

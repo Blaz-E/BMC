@@ -78,3 +78,10 @@ export function swissSchedule(teamIds: string[], rounds: number): ScheduleSlot[]
     pairs.map(([teamAId, teamBId]) => ({ teamAId, teamBId, round: index + 1, position: position++ }))
   );
 }
+
+/** Kelompokkan laga per ronde, urut nomor ronde; urutan laga di dalamnya tetap. */
+export function groupByRound<T extends { round: number }>(matches: T[]): Array<[number, T[]]> {
+  const rounds = new Map<number, T[]>();
+  for (const match of matches) rounds.set(match.round, [...(rounds.get(match.round) ?? []), match]);
+  return [...rounds].sort(([a], [b]) => a - b);
+}

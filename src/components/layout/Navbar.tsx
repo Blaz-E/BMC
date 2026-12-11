@@ -59,8 +59,9 @@ export async function Navbar({ active }: { active?: string }) {
               href={item.href}
               className={cn(
                 "rounded-lg px-3 py-2 transition-colors hover:bg-paperdark hover:text-cream",
-                active === item.label ? "text-sun" : "text-mutedcream"
+                active === item.href ? "text-sun" : "text-mutedcream"
               )}
+              aria-current={active === item.href ? "page" : undefined}
             >
               {item.label}
             </Link>
@@ -76,7 +77,11 @@ export async function Navbar({ active }: { active?: string }) {
             </div>
             <Link
               href={roleHome[session.role]}
-              className="inline-block rounded-xl border-[3px] border-black bg-paperdark px-3 py-2 font-display text-[11px] font-bold uppercase tracking-wide text-cream hover:bg-elevated sm:px-4"
+              aria-current={active === roleHome[session.role] ? "page" : undefined}
+              className={cn(
+                "inline-block rounded-xl border-[3px] border-black px-3 py-2 font-display text-[11px] font-bold uppercase tracking-wide sm:px-4",
+                active === roleHome[session.role] ? "bg-sun text-black" : "bg-paperdark text-cream hover:bg-elevated"
+              )}
             >
               {roleLabel[session.role]}
             </Link>
@@ -104,12 +109,12 @@ export async function Navbar({ active }: { active?: string }) {
           </summary>
           <nav aria-label="Menu seluler" className="absolute inset-x-0 top-full flex flex-col border-y-4 border-black bg-card px-4 py-2 font-body text-sm font-medium">
             {session && (
-              <Link href={roleHome[session.role]} className="py-3 text-cream">
+              <Link href={roleHome[session.role]} aria-current={active === roleHome[session.role] ? "page" : undefined} className={cn("py-3", active === roleHome[session.role] ? "text-sun" : "text-cream")}>
                 Dashboard {roleLabel[session.role]}
               </Link>
             )}
             {navItems(session?.role).map((item) => (
-              <Link key={item.href} href={item.href} className={cn("py-3", active === item.label ? "text-sun" : "text-mutedcream")}>
+              <Link key={item.href} href={item.href} aria-current={active === item.href ? "page" : undefined} className={cn("py-3", active === item.href ? "text-sun" : "text-mutedcream")}>
                 {item.label}
               </Link>
             ))}
@@ -132,7 +137,22 @@ export async function Navbar({ active }: { active?: string }) {
   );
 }
 
-export function Footer() {
+export async function Footer() {
+  const session = await getSession();
+  const account = session
+    ? [{ href: roleHome[session.role], label: `Dashboard ${roleLabel[session.role]}` }]
+    : [{ href: "/login", label: "Masuk" }, { href: "/register", label: "Daftar" }];
+  const list = (items: Array<{ href: string; label: string }>) => (
+    <ul className="mt-3 space-y-2 font-body text-sm text-mutedcream">
+      {items.map((item) => (
+        <li key={item.href}>
+          <Link href={item.href} className="hover:text-cream">
+            {item.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <footer className="border-t-4 border-black bg-card">
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-2 lg:grid-cols-3">
@@ -160,55 +180,13 @@ export function Footer() {
           <p className="font-display text-xs font-bold uppercase tracking-widest text-sun">
             Jelajahi
           </p>
-          <ul className="mt-3 space-y-2 font-body text-sm text-mutedcream">
-            <li>
-              <Link href="/tournaments" className="hover:text-cream">
-                Turnamen
-              </Link>
-            </li>
-            <li>
-              <Link href="/lfg" className="hover:text-cream">
-                Looking For Group
-              </Link>
-            </li>
-            <li>
-              <Link href="/sponsors" className="hover:text-cream">
-                Sponsor Directory
-              </Link>
-            </li>
-            <li>
-              <Link href="/help" className="hover:text-cream">
-                Bantuan
-              </Link>
-            </li>
-          </ul>
+          {list(navItems(session?.role))}
         </div>
         <div>
           <p className="font-display text-xs font-bold uppercase tracking-widest text-sun">
             Akun
           </p>
-          <ul className="mt-3 space-y-2 font-body text-sm text-mutedcream">
-            <li>
-              <Link href="/login" className="hover:text-cream">
-                Masuk
-              </Link>
-            </li>
-            <li>
-              <Link href="/organizer" className="hover:text-cream">
-                Dashboard Panitia
-              </Link>
-            </li>
-            <li>
-              <Link href="/sponsor" className="hover:text-cream">
-                Dashboard Sponsor
-              </Link>
-            </li>
-            <li>
-              <Link href="/player" className="hover:text-cream">
-                Dashboard Player
-              </Link>
-            </li>
-          </ul>
+          {list(account)}
         </div>
       </div>
       <div className="border-t-2 border-black/40">

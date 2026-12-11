@@ -170,7 +170,7 @@ export async function approveUserAction(userId: string) {
   "use server";
   await requireRole("ADMIN");
   await db.user.update({ where: { id: userId }, data: { approved: true } });
-  redirect("/admin");
+  redirect("/admin?ok=setuju");
 }
 
 export async function rejectUserAction(formData: FormData) {
@@ -192,7 +192,7 @@ export async function rejectUserAction(formData: FormData) {
     },
   });
   await db.user.delete({ where: { id: userId } });
-  redirect("/admin");
+  redirect("/admin?ok=ditolak");
 }
 
 export async function logoutAction() {

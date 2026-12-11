@@ -105,7 +105,7 @@ export async function generateBracketAction(tournamentId: string, stageId?: stri
   await requireTournamentOwner(tournamentId);
   if (stageId && !(await db.stage.count({ where: { id: stageId, tournamentId } }))) throw new Error("Tahap tidak ditemukan");
   const regs = await paidRegistrations(tournamentId);
-  if (regs.length < 2) throw new Error("Minimal 2 tim berstatus PAID untuk membuat bagan");
+  if (regs.length < 2) redirect(`${managePath(tournamentId)}?err=tim`);
 
   const drafts = planBracket(paidTeamIds(regs));
   await db.match.deleteMany({ where: { tournamentId, stageId: stageId ?? null } });
@@ -167,7 +167,7 @@ export async function createStageAction(formData: FormData) {
     groupCount: formData.get("groupCount") ?? undefined,
     swissRounds: formData.get("swissRounds") ?? undefined,
   });
-  if (!parsed.success) throw new Error("Formulir tahap belum valid");
+  if (!parsed.success) redirect(`${managePath(String(formData.get("tournamentId")))}?err=form`);
   const d = parsed.data;
   await requireTournamentOwner(d.tournamentId);
 
@@ -190,7 +190,7 @@ export async function createStageAction(formData: FormData) {
   if (stage.status === "UPCOMING") {
     revalidatePath(managePath(d.tournamentId));
     revalidatePath(`/tournaments/${d.tournamentId}`);
-    return;
+    redirect(`${managePath(d.tournamentId)}?ok=tahap`);
   }
 
   const teamIds = last ? await qualifiedFrom(last) : paidTeamIds(await paidRegistrations(d.tournamentId));
@@ -232,6 +232,7 @@ export async function createStageAction(formData: FormData) {
 
   revalidatePath(managePath(d.tournamentId));
   revalidatePath(`/tournaments/${d.tournamentId}`);
+  redirect(`${managePath(d.tournamentId)}?ok=tahap`);
 }
 
 export async function generateScheduleAction(formData: FormData) {
@@ -251,7 +252,8 @@ export async function generateScheduleAction(formData: FormData) {
   const teamIds = stageTeams.length > 0
     ? stageTeams.map((team) => team.registrationId)
     : paidTeamIds(await paidRegistrations(tournamentId));
-  if (teamIds.length < 2) throw new Error("Minimal 2 tim PAID di tahap ini");
+  const done = `${managePath(tournamentId)}?stage=${stageId}&ok=jadwal`;
+  if (teamIds.length < 2) redirect(`${managePath(tournamentId)}?stage=${stageId}&err=tim`);
 
   await db.match.deleteMany({ where: { tournamentId, stageId } });
 
@@ -262,19 +264,20 @@ export async function generateScheduleAction(formData: FormData) {
     });
     if (!previous) {
       await generateBracketAction(tournamentId, stageId);
-      return;
+      redirect(done);
     }
     await writeFirstRound(tournamentId, stageId, previous.format, teamIds);
     await setTournamentStatus(tournamentId, "ONGOING");
     revalidatePath(managePath(tournamentId));
     revalidatePath(`/tournaments/${tournamentId}`);
-    return;
+    redirect(done);
   }
   const slots = await scheduleFor(stage.format, teamIds, formData);
   await writeMatches(tournamentId, stageId, slots);
   if (slots.length > 0) await setTournamentStatus(tournamentId, "ONGOING");
   revalidatePath(managePath(tournamentId));
   revalidatePath(`/tournaments/${tournamentId}`);
+  redirect(done);
 }
 
 const scoreSchema = z.object({
@@ -326,7 +329,7 @@ export async function submitOrCorrectMatchScore(formData: FormData) {
     scoreB: formData.get("scoreB"),
     reason: formData.get("reason") ?? undefined,
   });
-  if (!parsed.success) throw new Error("Skor harus angka 0-99");
+  if (!parsed.success) redirect(`${managePath(String(formData.get("tournamentId")))}?err=skor`);
   const { matchId, tournamentId, scoreA, scoreB } = parsed.data;
 
   const session = await requireTournamentOwner(tournamentId);
@@ -335,7 +338,7 @@ export async function submitOrCorrectMatchScore(formData: FormData) {
   if (!match) throw new Error("Laga tidak ditemukan");
   const stage = match.stageId ? await db.stage.findUnique({ where: { id: match.stageId } }) : null;
   const isKnockout = stage?.format === "SINGLE_ELIMINATION";
-  if (isKnockout && scoreA === scoreB) throw new Error("Babak gugur tidak boleh berakhir seri");
+  if (isKnockout && scoreA === scoreB) redirect(`${managePath(tournamentId)}?stage=${match.stageId}&err=seri`);
 
   const before = stage ? await stageStandings(stage) : null;
 
@@ -449,10 +452,10 @@ export async function submitOrCorrectMatchScore(formData: FormData) {
 
   revalidatePath(managePath(tournamentId));
   revalidatePath(`/tournaments/${tournamentId}`);
-  const query = new URLSearchParams();
+  const query = new URLSearchParams({ ok: "skor" });
   if (stage) query.set("stage", stage.id);
   if (warning) query.set("warning", warning);
-  redirect(`${managePath(tournamentId)}${query.size > 0 ? `?${query.toString()}` : ""}`);
+  redirect(`${managePath(tournamentId)}?${query}`);
 }
 
 export async function advanceStageAction(formData: FormData) {
@@ -465,7 +468,7 @@ export async function advanceStageAction(formData: FormData) {
   if (!stage) throw new Error("Tahap tidak ditemukan");
   if (stage.status !== "ACTIVE") throw new Error("Tahap ini tidak sedang berjalan");
   if (!isStageComplete(stage.format, await db.match.findMany({ where: { stageId } }))) {
-    throw new Error("Selesaikan semua laga sebelum mengunci tahap");
+    redirect(`${managePath(tournamentId)}?stage=${stageId}&err=belum`);
   }
   const next = await db.stage.findFirst({
     where: { tournamentId, order: { gt: stage.order } },
@@ -479,7 +482,7 @@ export async function advanceStageAction(formData: FormData) {
 
   revalidatePath(managePath(tournamentId));
   revalidatePath(`/tournaments/${tournamentId}`);
-  redirect(`${managePath(tournamentId)}?stage=${next?.id ?? stageId}`);
+  redirect(`${managePath(tournamentId)}?stage=${next?.id ?? stageId}&ok=kunci`);
 }
 
 export async function generateLegacyBracketAction(formData: FormData) {
@@ -489,7 +492,7 @@ export async function generateLegacyBracketAction(formData: FormData) {
   if (await db.match.count({ where: { tournamentId, stageId: null } })) return generateBracketAction(tournamentId);
   if (await db.stage.count({ where: { tournamentId } })) return;
   if ((await paidRegistrations(tournamentId)).length < 2) {
-    throw new Error("Minimal 2 tim berstatus PAID untuk membuat bagan");
+    redirect(`${managePath(tournamentId)}?err=tim`);
   }
   // Dibuat sebagai tahap agar bisa dikunci seperti tahap lain.
   const stage = new FormData();

@@ -25,7 +25,7 @@ export default async function OrganizerHome() {
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-void text-cream">
-      <Navbar active="Panitia" />
+      <Navbar active="/organizer" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <BrutaTitle color="#8B5CF6">Dashboard Panitia</BrutaTitle>
         <div className="mt-4 flex flex-wrap gap-2">
