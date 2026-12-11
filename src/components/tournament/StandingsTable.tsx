@@ -104,7 +104,7 @@ export function StandingsTable({
             </ul>
           </details>
         )}
-        {!oddsMethod && <span className="ml-auto">Laga belum lengkap — peluang muncul otomatis</span>}
+        {!oddsMethod && <span className="ml-auto">Peluang lolos tampil selama masih ada laga tersisa</span>}
       </div>
     </div>
   );

@@ -79,7 +79,7 @@ export default async function PlayerHome({
                   <Link href={`/tournaments/${r.tournamentId}`} className="font-body text-sm font-bold underline">
                     {r.tournament.title}
                   </Link>
-                  <p className="font-body text-xs text-mutedcream">Tim {r.teamName} · {rupiah(r.tournament.entryFee)}</p>
+                  <p className="font-body text-xs text-mutedcream">{r.teamName} · {rupiah(r.tournament.entryFee)}</p>
                 </div>
                 {r.paymentStatus === "PAID" ? (
                   <Tag color="#22C55E">Lunas</Tag>
@@ -122,12 +122,12 @@ export default async function PlayerHome({
                   ) : (
                   <form action={registerAction} className="flex gap-2">
                     <input type="hidden" name="tournamentId" value={t.id} />
-                    <input aria-label="Nama tim" name="teamName" required minLength={3} placeholder="Nama tim..." className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
-                    <select aria-label="Mode pendaftaran" name="mode" className="rounded-lg border-2 border-black bg-white px-1 py-2 font-body text-xs font-bold text-black" defaultValue="team">
+                    <input aria-label="Nama tim" name="teamName" required minLength={3} placeholder="Nama tim..." className="min-h-11 min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
+                    <select aria-label="Mode pendaftaran" name="mode" className="min-h-11 rounded-lg border-2 border-black bg-white px-1 py-2 font-body text-xs font-bold text-black" defaultValue="team">
                       <option value="team">Tim</option>
                       <option value="solo">Solo</option>
                     </select>
-                    <SubmitButton className="cursor-pointer rounded-lg border-2 border-black bg-sun px-3 py-2 font-display text-[11px] font-black text-black">DAFTAR</SubmitButton>
+                    <SubmitButton className="min-h-11 cursor-pointer rounded-lg border-2 border-black bg-sun px-3 py-2 font-display text-[11px] font-black text-black">DAFTAR</SubmitButton>
                   </form>
                   )}
                   <div className="flex gap-2">

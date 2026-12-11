@@ -115,7 +115,7 @@ export default async function OrganizerHome() {
           href="/"
           className="mt-6 inline-block font-display text-xs font-bold text-sun underline"
         >
-          ← Kembali ke landing
+          ← Kembali ke beranda
         </Link>
       </main>
       <Footer />

@@ -26,6 +26,8 @@ export function BracketBoard({
 }) {
   const rounds = [...new Set(matches.map((m) => m.round))].sort((a, b) => a - b);
   return (
+    <>
+    {rounds.length > 1 && <p className="mb-2 font-body text-xs text-mutedcream md:hidden">Geser ke samping untuk babak berikutnya →</p>}
     <div className="flex gap-6 overflow-x-auto pb-4">
       {rounds.map((round) => (
         <div key={round} className="min-w-[260px]">
@@ -83,5 +85,6 @@ export function BracketBoard({
         </div>
       ))}
     </div>
+    </>
   );
 }

@@ -79,24 +79,16 @@ export async function loginAction(formData: FormData) {
   const loginFail = (err: string): never =>
     redirect(`/login?error=${err}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
 
+  // redirect() bekerja dengan melempar, jadi harus di luar jangkauan catch. DB mati → null → lanjut demo.
+  const user = await db.user.findUnique({ where: { email } }).catch(() => null);
   // Akun terdaftar tapi belum diverifikasi admin.
-  try {
-    const user = await db.user.findUnique({ where: { email } });
-    if (user && !user.approved) loginFail("pending");
-  } catch {
-    // DB mati → lanjut ke resolveSession (demo).
-  }
+  if (user && !user.approved) loginFail("pending");
 
   // Email pernah ditolak admin.
-  try {
-    const rej = await db.rejectedUser.findFirst({
-      where: { email },
-      orderBy: { rejectedAt: "desc" },
-    });
-    if (rej) loginFail(`rejected&reason=${encodeURIComponent(rej.reason)}`);
-  } catch {
-    // DB mati → lanjut.
-  }
+  const rej = await db.rejectedUser
+    .findFirst({ where: { email }, orderBy: { rejectedAt: "desc" } })
+    .catch(() => null);
+  if (rej) loginFail(`rejected&reason=${encodeURIComponent(rej.reason)}`);
 
   const session = await resolveSession(email);
   if (!session) {

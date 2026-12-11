@@ -237,7 +237,8 @@ function BracketPreview({
         <p className="mt-1 font-body text-xs text-mutedcream">
           {tournament.title}
         </p>
-        <div className="mt-6 flex gap-6 overflow-x-auto pb-4">
+        <p className="mt-4 font-body text-xs text-mutedcream md:hidden">Geser ke samping untuk babak berikutnya →</p>
+        <div className="mt-2 flex gap-6 overflow-x-auto pb-4">
           {rounds.map((r) => (
             <div key={r} className="min-w-[260px]">
               <p className="mb-3 inline-block rounded-lg border-[3px] border-black bg-cream px-3 py-1 font-display text-xs font-black text-black">

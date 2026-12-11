@@ -196,6 +196,8 @@ export default async function AdminPage({
         {/* DAFTAR USER */}
         <div className="mt-8">
           <h2 className="font-display text-xl font-black">SEMUA AKUN</h2>
+          <>
+          <p className="mb-2 font-body text-xs text-mutedcream md:hidden">Geser tabel ke samping untuk kolom lainnya →</p>
           <BrutaCard className="mt-3 overflow-x-auto p-0">
             <table className="w-full min-w-[640px] border-collapse font-body text-sm">
               <thead>
@@ -232,6 +234,7 @@ export default async function AdminPage({
               </tbody>
             </table>
           </BrutaCard>
+          </>
         </div>
 
         {/* ARSIP DITOLAK */}
@@ -242,6 +245,8 @@ export default async function AdminPage({
               Belum ada penolakan.
             </BrutaCard>
           ) : (
+            <>
+            <p className="mb-2 font-body text-xs text-mutedcream md:hidden">Geser tabel ke samping untuk kolom lainnya →</p>
             <BrutaCard className="mt-3 overflow-x-auto p-0">
               <table className="w-full min-w-[720px] border-collapse font-body text-sm">
                 <thead>
@@ -270,6 +275,7 @@ export default async function AdminPage({
                 </tbody>
               </table>
             </BrutaCard>
+            </>
           )}
         </div>
 

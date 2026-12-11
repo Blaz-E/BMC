@@ -71,8 +71,8 @@ export default async function LfgPage() {
               {view === "CAN_INVITE" && (
                 <form action={lfgInviteAction} className="mt-3 flex gap-2">
                   <input type="hidden" name="postId" value={p.id} />
-                  <input aria-label="Pesan" name="message" required minLength={4} placeholder="Gas push rank bareng…" className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
-                  <SubmitButton className="cursor-pointer rounded-lg border-2 border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black text-black">AJAK</SubmitButton>
+                  <input aria-label="Pesan" name="message" required minLength={4} placeholder="Gas push rank bareng…" className="min-h-11 min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-2 font-body text-xs font-bold text-black" />
+                  <SubmitButton className="min-h-11 cursor-pointer rounded-lg border-2 border-black bg-popcyan px-3 py-2 font-display text-[11px] font-black text-black">AJAK</SubmitButton>
                 </form>
               )}
               {view === "WAITING" && (

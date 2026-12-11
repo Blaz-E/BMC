@@ -9,7 +9,7 @@ import { gameColor, statusBadge, statusLabel } from "@/lib/data";
 import { rupiah, tanggal } from "@/lib/format";
 import { db } from "@/lib/db";
 import { demoTournamentDetail, withDemo } from "@/lib/demo";
-import { rulesetByKey } from "@/lib/rulesets";
+import { rulesetByKey, STAGE_FORMATS } from "@/lib/rulesets";
 import { computeStageView } from "@/lib/stage-view";
 import { getSession } from "@/lib/session";
 import { fundingOpen } from "@/lib/registration";
@@ -82,7 +82,7 @@ export default async function Detail({
         <BrutaTitle color="#F8F4E8">{t.title}</BrutaTitle>
         <p className="mt-2 max-w-2xl font-body text-sm text-mutedcream">{t.description}</p>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[
             { l: "TIM LUNAS", v: `${paidTeams.length}/${t.maxTeams}` },
             { l: "PRIZE", v: rupiah(t.prizePool) },
@@ -91,7 +91,7 @@ export default async function Detail({
           ].map((stat) => (
             <BrutaCard key={stat.l} className="p-4">
               <p className="font-display text-[11px] font-bold text-mutedcream">{stat.l}</p>
-              <p className="mt-1 font-display text-lg font-black text-sun">{stat.v}</p>
+              <p className="mt-1 break-words font-display text-base font-black text-sun sm:text-lg">{stat.v}</p>
             </BrutaCard>
           ))}
         </div>
@@ -119,7 +119,7 @@ export default async function Detail({
                 {activeStage.name} · {rulesetByKey(activeStage.rulesetKey).label}
               </p>
               <p className="font-body text-xs text-mutedcream">
-                Format {activeStage.format.replace("_", " ")} · {activeStage.advanceCount > 0 && `${activeStage.advanceCount} tim lolos · `}
+                Format {STAGE_FORMATS.find((f) => f.value === activeStage.format)?.label ?? activeStage.format} · {activeStage.advanceCount > 0 && `${activeStage.advanceCount} tim lolos · `}
                 {rulesetByKey(activeStage.rulesetKey).notes}
               </p>
             </BrutaCard>
@@ -175,10 +175,10 @@ export default async function Detail({
                   {fundingOpen(t.status) && <BrutaLink href={`/organizer/tournaments/${t.id}/sponsorship`} variant="sun" className="flex-1 !py-2 !text-xs">+ Proposal</BrutaLink>}
                 </>
               )}
-              {session?.role === "PLAYER" && (
+              {session?.role === "PLAYER" && t.status === "OPEN" && (
                 <BrutaLink href="/player" variant="cyan" className="flex-1 !py-2 !text-xs">Daftar →</BrutaLink>
               )}
-              {!session && (
+              {!session && t.status === "OPEN" && (
                 <BrutaLink href="/login?next=/player" variant="cyan" className="flex-1 !py-2 !text-xs">Masuk untuk Daftar →</BrutaLink>
               )}
             </div>
@@ -251,7 +251,7 @@ export default async function Detail({
           </div>
         </BrutaCard>
 
-        <Link href="/tournaments" className="mt-6 inline-block font-display text-xs font-bold text-sun underline">← Kembali</Link>
+        <Link href="/tournaments" className="mt-4 inline-block py-3 font-display text-xs font-bold text-sun underline">← Kembali</Link>
       </main>
       <Footer />
     </div>

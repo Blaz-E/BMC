@@ -308,8 +308,8 @@ export default async function ManagePage({
         </BrutaCard>
 
         <div className="mt-6 flex gap-4">
-          <Link href={`/tournaments/${t.id}`} className="font-display text-xs font-bold text-sun underline">→ Lihat halaman publik</Link>
-          <Link href="/organizer" className="font-display text-xs font-bold text-mutedcream underline">← Dashboard panitia</Link>
+          <Link href={`/tournaments/${t.id}`} className="py-3 font-display text-xs font-bold text-sun underline">→ Lihat halaman publik</Link>
+          <Link href="/organizer" className="py-3 font-display text-xs font-bold text-mutedcream underline">← Dashboard panitia</Link>
         </div>
       </main>
       <Footer />
@@ -328,7 +328,7 @@ function ScoreForm({
 }) {
   return (
     <details className="mt-2">
-      <summary className="cursor-pointer py-2 font-display text-[10px] font-black uppercase">
+      <summary className="cursor-pointer py-3 font-display text-[10px] font-black uppercase">
         {match.status === "DONE" ? "Koreksi skor" : "Input skor"}
       </summary>
       <form action={submitOrCorrectMatchScore} className="mt-2 space-y-1">
