@@ -47,3 +47,6 @@ next-env.d.ts
 
 # artefak pengujian browser (screenshot dan skrip sementara)
 /.playwright-mcp/
+
+# database backup lokal
+prisma/*.db
